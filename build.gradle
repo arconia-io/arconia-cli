@@ -79,7 +79,7 @@ tasks.named('test') {
 }
 
 cyclonedxDirectBom {
-    includeConfigs = ["runtimeClasspath"]
+    includeConfigs = ["productionRuntimeClasspath"]
     projectType = "application"
     schemaVersion = Version.VERSION_17
 }
