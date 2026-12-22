@@ -21,7 +21,7 @@ repositories {
 }
 
 ext {
-    set('arconiaVersion', "0.35.0")
+    set('arconiaVersion', "1.0.0")
     set('orasJavaVersion', "0.10.0")
     set('picocliVersion', "4.7.7")
     set('jlineVersion', "3.30.17")
