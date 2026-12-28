@@ -6,7 +6,7 @@ For contribution guidelines (workflow, commit conventions, DCO), see the https:/
 
 == Prerequisites
 
-* Java 25 or later with https://www.graalvm.org/[GraalVM] native compilation support.
+* Java 25 or later with https://www.graalvm.org/[GraalVM] native compilation support. If you use https://devenv.sh[devenv], `devenv shell` provides a suitable GraalVM.
 * A container runtime compatible with https://www.testcontainers.org/[Testcontainers] (e.g., https://podman-desktop.io[Podman Desktop], https://www.docker.com/products/docker-desktop/[Docker Desktop]).
 
 == Building the CLI
@@ -47,8 +47,19 @@ Run a specific test class:
 
 [source,shell]
 ----
-./gradlew test --tests "io.arconia.cli.commands.VersionCommandTests"
+./gradlew test --tests "io.arconia.cli.command.VersionCommandTests"
 ----
+
+== Updating the Command Reference
+
+The xref:reference/arconia.adoc[command reference] is generated from the command definitions in the source code. After adding or changing a command or one of its options, regenerate it and commit the result:
+
+[source,shell]
+----
+./gradlew generateCliReference
+----
+
+A test fails when the reference is out of date.
 
 == Installing the CLI
 

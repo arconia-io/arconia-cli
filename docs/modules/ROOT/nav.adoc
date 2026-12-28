@@ -23,6 +23,7 @@
 * Skills
 ** xref:skills/skills.adoc[arconia skills]
 ** xref:skills/collection.adoc[arconia skills collection]
+* xref:reference/arconia.adoc[Command Reference]
 * xref:security.adoc[Security]
 * Contributing
 ** xref:contributing/development.adoc[Development]

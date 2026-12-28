@@ -2,8 +2,6 @@ package io.arconia.cli.build;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
@@ -13,10 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import picocli.CommandLine;
-import picocli.CommandLine.Model.CommandSpec;
-
-import io.arconia.cli.commands.options.OutputOptions;
+import io.arconia.cli.testsupport.TestConsole;
 import io.arconia.cli.openrewrite.RewriteArguments;
 import io.arconia.cli.openrewrite.UpdateArguments;
 
@@ -37,19 +32,7 @@ class MavenRunnerTests {
         File wrapper = tempDir.resolve("mvnw").toFile();
         Files.createFile(wrapper.toPath());
 
-        runner = new MavenRunner(createOutputOptions(), List.of(), tempDir);
-    }
-
-    private OutputOptions createOutputOptions() {
-        var outputOptions = new OutputOptions();
-        var spec = CommandSpec.create()
-            .name("test-cmd")
-            .addMixin("outputOptions", CommandSpec.forAnnotatedObject(outputOptions));
-        var cmd = new CommandLine(spec);
-        cmd.setOut(new PrintWriter(new StringWriter()));
-        cmd.setErr(new PrintWriter(new StringWriter()));
-        cmd.parseArgs();
-        return outputOptions;
+        runner = new MavenRunner(new TestConsole(), List.of(), tempDir);
     }
 
     @Test
@@ -94,7 +77,7 @@ class MavenRunnerTests {
 
     @Test
     void buildCommandWithParams() {
-        var runner = new MavenRunner(createOutputOptions(), List.of("-X", "-e"), tempDir);
+        var runner = new MavenRunner(new TestConsole(), List.of("-X", "-e"), tempDir);
         var command = runner.constructMavenCommand("package", BuildArguments.builder().build());
 
         assertThat(command).contains("-X", "-e");

@@ -1,0 +1,40 @@
+= ARCONIA TEST
+
+== NAME
+
+arconia test -- Run tests for a Java application.
+
+== SYNOPSIS
+
+[source]
+----
+arconia test [-h] [--clean] [--native] [--offline] [--verbose] [--debug] [<param>]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--clean*::
+Perform a clean build
+
+*--native*::
+Run tests in native mode
+
+*--offline*::
+Perform the build offline
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+
+== ARGUMENTS
+
+*<param>*::
+Additional parameters passed as they are to the underlying tool. Put them after '--' (e.g. '-- --info')
+

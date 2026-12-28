@@ -2,15 +2,17 @@ package io.arconia.cli.skills;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
-import land.oras.OCI;
 import org.springframework.util.Assert;
 
 import land.oras.ContainerRef;
+import land.oras.Layer;
 import land.oras.Manifest;
 import land.oras.Registry;
 import land.oras.utils.ArchiveUtils;
@@ -111,33 +113,52 @@ public final class SkillInstaller {
         String digest = manifest.getDigest();
         SkillRef resolvedRef = skillRef.mutate().digest(digest).build();
 
-        // 2. Use the repository slug as the skill name (last segment of the OCI ref path)
+        // 2. Use the repository slug as the skill name (last segment of the OCI ref path).
+        //    It becomes a directory name, so it must be a valid skill name.
         String skillName = skillRef.skillName();
+        SkillConfig.validateName(skillName);
 
         // 3. Prepare the primary installation directory
         Path skillsDir = projectRoot.resolve(DEFAULT_SKILLS_PATH);
-        Files.createDirectories(skillsDir);
+        Path installPath = skillsDir.resolve(skillName);
 
-        // 4. Pull the artifact content to a project-local temp directory, then extract
+        // 4. Check the additional vendor directories before changing anything
+        List<Path> vendorInstallPaths = new ArrayList<>();
+        for (String basePath : additionalBasePaths) {
+            Path vendorInstallPath = projectRoot.resolve(basePath).resolve(skillName).normalize();
+            validateInsideProjectRoot(vendorInstallPath, projectRoot, basePath);
+            validateReplaceable(vendorInstallPath, skillName, projectRoot);
+            vendorInstallPaths.add(vendorInstallPath);
+        }
+
+        validateArtifactType(manifest, skillRef);
+        Layer contentLayer = findContentLayer(manifest, skillRef);
+
+        // 5. Download and extract the content into a project-local temp directory,
+        //    check it is the expected skill, and only then put it in place
         Path tempDir = IoUtils.createTempDirectory(projectRoot);
         try {
-            registry.pullArtifact(containerRef, tempDir, OCI.PullOptions.overwrite());
+            Path archive = tempDir.resolve("content.tar.gz");
+            registry.fetchBlob(containerRef.withDigest(contentLayer.getDigest()), archive);
 
-            // 5. Find the downloaded tar.gz and extract it to the skills directory
-            Path tarGzFile = IoUtils.findTarGzFile(tempDir);
-            ArchiveUtils.uncompressuntar(tarGzFile, skillsDir, SupportedCompression.GZIP.getMediaType());
+            Path extractionDir = Files.createDirectory(tempDir.resolve("content"));
+            ArchiveUtils.uncompressuntar(archive, extractionDir, SupportedCompression.GZIP.getMediaType());
+
+            Path extractedSkill = findExtractedSkill(extractionDir, skillName, skillRef);
+            Files.createDirectories(skillsDir);
+            replaceSkillDirectory(extractedSkill, installPath, tempDir.resolve("previous"));
         }
         finally {
             IoUtils.deleteTempDirectory(tempDir);
         }
 
-        Path installPath = skillsDir.resolve(skillName);
-
         // 6. Create symlinks in additional vendor directories
         List<String> resolvedAdditionalPaths = new ArrayList<>();
-        for (String basePath : additionalBasePaths) {
-            Path vendorInstallPath = projectRoot.resolve(basePath).resolve(skillName).normalize();
-            validateInsideProjectRoot(vendorInstallPath, projectRoot, basePath);
+        for (Path vendorInstallPath : vendorInstallPaths) {
+            // A copy made by a previous installation (where symlinks are not available) is replaced.
+            if (Files.isDirectory(vendorInstallPath, LinkOption.NOFOLLOW_LINKS)) {
+                IoUtils.deleteSkillLink(vendorInstallPath, skillName);
+            }
             IoUtils.createSkillSymlink(vendorInstallPath, installPath);
             resolvedAdditionalPaths.add(projectRoot.relativize(vendorInstallPath).toString());
         }
@@ -166,6 +187,120 @@ public final class SkillInstaller {
             throw new IllegalArgumentException(
                 "Refusing to create skill entry at '%s': additionalBasePath '%s' resolves outside the project root '%s'"
                     .formatted(normalizedResolved, basePath, normalizedRoot));
+        }
+    }
+
+    /**
+     * Checks that the artifact is an agent skill, so that other kinds of artifacts
+     * (e.g. project templates or container images) are never unpacked as skills.
+     */
+    private static void validateArtifactType(Manifest manifest, SkillRef skillRef) throws IOException {
+        String artifactType = manifest.getArtifactTypeAsString();
+        if (!SkillMediaTypes.SKILL_ARTIFACT_TYPE.equals(artifactType)) {
+            throw new IOException("'%s' is not an agent skill (artifact type: %s).".formatted(
+                skillRef.fullTagReference(), artifactType != null ? artifactType : "none"));
+        }
+    }
+
+    private static Layer findContentLayer(Manifest manifest, SkillRef skillRef) throws IOException {
+        return manifest.getLayers().stream()
+            .filter(layer -> SkillMediaTypes.SKILL_CONTENT_LAYER.equals(layer.getMediaType()))
+            .findFirst()
+            .orElseThrow(() -> new IOException("'%s' has no skill content layer (%s).".formatted(
+                skillRef.fullTagReference(), SkillMediaTypes.SKILL_CONTENT_LAYER)));
+    }
+
+    /**
+     * Finds the skill directory in the extracted archive content.
+     * <p>
+     * The archive must contain exactly one top-level entry: a directory named after the skill
+     * that contains a {@code SKILL.md} file. Anything else is rejected, so that an archive
+     * can never add or overwrite files belonging to other skills.
+     */
+    private static Path findExtractedSkill(Path extractionDir, String skillName, SkillRef skillRef) throws IOException {
+        List<Path> entries;
+        try (Stream<Path> stream = Files.list(extractionDir)) {
+            entries = stream.toList();
+        }
+
+        if (entries.size() != 1) {
+            throw new IOException("'%s' must contain exactly one skill directory, but contains %d top-level entries."
+                .formatted(skillRef.fullTagReference(), entries.size()));
+        }
+
+        Path extractedSkill = entries.getFirst();
+        String extractedName = extractedSkill.getFileName().toString();
+        if (!Files.isDirectory(extractedSkill, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("'%s' does not contain a skill directory.".formatted(skillRef.fullTagReference()));
+        }
+        if (!extractedName.equals(skillName)) {
+            throw new IOException("'%s' contains the skill '%s', which does not match the name '%s' in its reference."
+                .formatted(skillRef.fullTagReference(), extractedName, skillName));
+        }
+        if (!Files.isRegularFile(extractedSkill.resolve(SkillFrontmatterParser.SKILL_FILENAME), LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("'%s' does not contain a %s file.".formatted(
+                skillRef.fullTagReference(), SkillFrontmatterParser.SKILL_FILENAME));
+        }
+        return extractedSkill;
+    }
+
+    /**
+     * Puts the new skill directory in place, replacing a previous installation of the same skill.
+     * <p>
+     * The previous installation is set aside first and restored if the new one cannot be put
+     * in place, so that the project is never left without the skill or with a mix of both versions.
+     *
+     * @param newSkill the directory holding the new content of the skill
+     * @param installPath where the skill is installed
+     * @param backupPath where to set the previous installation aside (deleted by the caller)
+     */
+    private static void replaceSkillDirectory(Path newSkill, Path installPath, Path backupPath) throws IOException {
+        boolean previousExists = Files.exists(installPath, LinkOption.NOFOLLOW_LINKS);
+        if (previousExists) {
+            boolean isSkillDirectory = Files.isDirectory(installPath, LinkOption.NOFOLLOW_LINKS)
+                    && Files.isRegularFile(installPath.resolve(SkillFrontmatterParser.SKILL_FILENAME), LinkOption.NOFOLLOW_LINKS);
+            if (!isSkillDirectory) {
+                throw new IOException("'%s' already exists and is not a skill directory. Move or delete it, then try again."
+                    .formatted(installPath));
+            }
+            Files.move(installPath, backupPath);
+        }
+
+        try {
+            Files.move(newSkill, installPath);
+        }
+        catch (IOException ex) {
+            if (previousExists) {
+                Files.move(backupPath, installPath);
+            }
+            throw ex;
+        }
+    }
+
+    /**
+     * Checks that linking the skill at the given location would not destroy the user's own content.
+     * <p>
+     * A symbolic link can always be replaced. A directory can be replaced only if a previous
+     * installation of the same skill created it, as recorded in the lock file (this happens on
+     * systems where symbolic links are not available).
+     *
+     * @throws IOException if a file or directory not managed by the installer exists at the location
+     */
+    private static void validateReplaceable(Path vendorInstallPath, String skillName, Path projectRoot) throws IOException {
+        if (!Files.exists(vendorInstallPath, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(vendorInstallPath)) {
+            return;
+        }
+
+        String relativePath = projectRoot.toAbsolutePath().normalize()
+                .relativize(vendorInstallPath.toAbsolutePath().normalize()).toString();
+        SkillsLockfile.LockfileEntry lockEntry = SkillsLockfile.load(projectRoot).findEntry(skillName);
+        boolean installedBefore = lockEntry != null && lockEntry.additionalPaths() != null
+                && lockEntry.additionalPaths().contains(relativePath);
+
+        if (!installedBefore || !Files.isDirectory(vendorInstallPath, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException(
+                "'%s' already exists and was not created by the Arconia CLI. Move or delete it, then try again."
+                    .formatted(relativePath));
         }
     }
 

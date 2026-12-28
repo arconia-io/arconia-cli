@@ -1,8 +1,6 @@
 package io.arconia.cli.project.catalog.service;
 
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -21,21 +19,20 @@ import land.oras.Index;
 import land.oras.Manifest;
 import land.oras.ManifestDescriptor;
 import land.oras.Registry;
-import picocli.CommandLine;
-import picocli.CommandLine.Command;
-import picocli.CommandLine.Mixin;
 
 import io.arconia.cli.OciIntegrationTests;
 import io.arconia.cli.artifact.ArtifactAnnotations;
+import io.arconia.cli.core.CliException;
 import io.arconia.cli.artifact.ArtifactInfo;
 import io.arconia.cli.artifact.ArtifactMediaTypes;
 import io.arconia.cli.artifact.ArtifactPublisher;
-import io.arconia.cli.commands.options.OutputOptions;
+import io.arconia.cli.testsupport.TestConsole;
 import io.arconia.cli.project.oci.ProjectAnnotations;
 import io.arconia.cli.project.oci.ProjectConfig;
 import io.arconia.cli.project.oci.ProjectMediaTypes;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Integration tests for {@link ProjectCatalogService}.
@@ -48,8 +45,7 @@ class ProjectCatalogServiceIT extends OciIntegrationTests {
     private ProjectCatalogService service;
     private Registry registry;
     private String registryUrl;
-    private StringWriter outWriter;
-    private StringWriter errWriter;
+    private TestConsole console;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -63,9 +59,8 @@ class ProjectCatalogServiceIT extends OciIntegrationTests {
                 .withSkipTlsVerify(true)
                 .build();
 
-        outWriter = new StringWriter();
-        errWriter = new StringWriter();
-        service = new ProjectCatalogService(registry, createOutputOptions(outWriter, errWriter));
+        console = new TestConsole();
+        service = new ProjectCatalogService(registry, console);
     }
 
     @AfterEach
@@ -135,20 +130,22 @@ class ProjectCatalogServiceIT extends OciIntegrationTests {
     }
 
     @Test
-    void updateCatalogDoesNothingWhenNotRegistered() throws IOException {
-        service.updateCatalog("nonexistent-catalog");
+    void updateCatalogFailsWhenNotRegistered() throws IOException {
+        assertThatThrownBy(() -> service.updateCatalog("nonexistent-catalog"))
+                .isInstanceOf(CliException.class)
+                .hasMessageContaining("nonexistent-catalog")
+                .hasMessageContaining("not registered");
 
         ProjectCatalogRegistry.CatalogEntry entry = ProjectCatalogRegistry.findCatalog("nonexistent-catalog");
         assertThat(entry).isNull();
     }
 
     @Test
-    void listCatalogDoesNothingWhenNotRegistered() throws IOException {
-        service.listCatalog("nonexistent-catalog");
-
-        String errOutput = errWriter.toString();
-        assertThat(errOutput).contains("nonexistent-catalog");
-        assertThat(errOutput).contains("not registered");
+    void listCatalogFailsWhenNotRegistered() throws IOException {
+        assertThatThrownBy(() -> service.listCatalog("nonexistent-catalog"))
+                .isInstanceOf(CliException.class)
+                .hasMessageContaining("nonexistent-catalog")
+                .hasMessageContaining("not registered");
 
         ProjectCatalogRegistry.CatalogEntry entry = ProjectCatalogRegistry.findCatalog("nonexistent-catalog");
         assertThat(entry).isNull();
@@ -159,11 +156,11 @@ class ProjectCatalogServiceIT extends OciIntegrationTests {
         String catalogRef = pushCatalogWithAnnotations("list-empty", "1.0.0",
                 Map.of(ArtifactAnnotations.OCI_DESCRIPTION, "An empty catalog"));
         service.addCatalog("list-empty", catalogRef);
-        outWriter.getBuffer().setLength(0);
+        console.clear();
 
         service.listCatalog("list-empty");
 
-        String output = outWriter.toString();
+        String output = console.out();
         assertThat(output).contains("list-empty");
         assertThat(output).contains(catalogRef);
         assertThat(output).contains("An empty catalog");
@@ -177,11 +174,11 @@ class ProjectCatalogServiceIT extends OciIntegrationTests {
     void listCatalogDisplaysCatalogWithProjects() throws IOException {
         String catalogRef = pushCatalogWithProjects("list-projects", "1.0.0");
         service.addCatalog("list-projects", catalogRef);
-        outWriter.getBuffer().setLength(0);
+        console.clear();
 
         service.listCatalog("list-projects");
 
-        String output = outWriter.toString();
+        String output = console.out();
         assertThat(output).contains("list-projects");
         assertThat(output).contains("A catalog with projects");
         assertThat(output).contains("my-api");
@@ -276,24 +273,6 @@ class ProjectCatalogServiceIT extends OciIntegrationTests {
 
         return ManifestDescriptor.of(ArtifactMediaTypes.IMAGE_MANIFEST, digest, size)
                 .withAnnotations(annotations);
-    }
-
-    private static OutputOptions createOutputOptions(StringWriter outWriter, StringWriter errWriter) {
-        TestCommand testCommand = new TestCommand();
-        new CommandLine(testCommand)
-                .setOut(new PrintWriter(outWriter))
-                .setErr(new PrintWriter(errWriter))
-                .parseArgs();
-        return testCommand.outputOptions;
-    }
-
-    @Command(name = "test")
-    private static class TestCommand implements Runnable {
-        @Mixin
-        OutputOptions outputOptions = new OutputOptions();
-
-        @Override
-        public void run() {}
     }
 
 }

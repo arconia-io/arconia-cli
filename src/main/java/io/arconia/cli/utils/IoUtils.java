@@ -4,8 +4,10 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.DirectoryStream;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileAttribute;
@@ -28,6 +30,8 @@ import org.springframework.util.StringUtils;
  * Utility methods for file system operations.
  */
 public final class IoUtils {
+
+    private static final Pattern SIMPLE_NAME_PATTERN = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]*$");
 
     public static final String TEMP_DIR_PREFIX = ".arconia-tmp-";
 
@@ -279,14 +283,16 @@ public final class IoUtils {
      * </ul>
      * The resulting symlink uses a relative path: {@code ../../.agents/skills/my-skill}.
      * <p>
-     * Parent directories of the link are created as needed. If a symlink or directory
-     * already exists at the link location, it is removed first.
+     * Parent directories of the link are created as needed. If a symlink already exists
+     * at the link location, it is replaced. A regular file or directory is never replaced:
+     * the method fails instead, since it may be the user's own content.
      * <p>
      * On systems where symbolic links are not supported or not permitted (e.g. Windows
      * without Developer Mode), the method falls back to a recursive directory copy.
      *
      * @param link the path where the symlink should be created (vendor skill directory)
      * @param target the path the symlink should point to (primary skill directory)
+     * @throws FileAlreadyExistsException if a file or directory that is not a symlink exists at the link location
      * @throws IOException if neither the symlink nor the fallback copy can be created
      */
     public static void createSkillSymlink(Path link, Path target) throws IOException {
@@ -295,12 +301,13 @@ public final class IoUtils {
 
         Files.createDirectories(link.getParent());
 
-        // Remove existing entry (symlink or directory) at the link location
+        // Only a previous symbolic link is replaced. Anything else is the user's own content.
         if (Files.isSymbolicLink(link)) {
             Files.delete(link);
         }
-        else if (Files.isDirectory(link)) {
-            deleteDirectoryRecursive(link);
+        else if (Files.exists(link, LinkOption.NOFOLLOW_LINKS)) {
+            throw new FileAlreadyExistsException(link.toString(), null,
+                    "a file or directory that is not a symbolic link already exists");
         }
 
         // Try symlink first; fall back to copy on platforms that don't support it
@@ -340,27 +347,87 @@ public final class IoUtils {
     }
 
     /**
-     * Deletes a symlink, or a regular file/directory.
+     * Deletes the entry of a skill in the skills directory of an additional agent vendor
+     * (e.g. {@code .claude/skills/my-skill}).
      * <p>
-     * If the path is a symbolic link, only the link itself is removed (not its target).
-     * If the path is a directory, it is deleted recursively.
+     * The entry is deleted only if it is named after the skill and is either:
+     * <ul>
+     *   <li>a symbolic link, in which case only the link is removed (not its target);</li>
+     *   <li>a directory containing a {@code SKILL.md} file, which is what the installer
+     *       creates on systems where symbolic links are not available.</li>
+     * </ul>
+     * Anything else is left in place, since it is not something the installer created.
      *
-     * @param path the path to delete
+     * @param path the entry to delete
+     * @param skillName the name of the skill the entry belongs to
      * @throws IOException if deletion fails
+     * @throws IllegalArgumentException if the path is not an entry of the given skill
      */
-    public static void deleteSymlinkOrDirectory(Path path) throws IOException {
+    public static void deleteSkillLink(Path path, String skillName) throws IOException {
         Assert.notNull(path, "path must not be null");
+        Assert.hasText(skillName, "skillName must not be empty");
 
-        if (!Files.exists(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+        if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
             return;
+        }
+
+        if (path.getFileName() == null || !path.getFileName().toString().equals(skillName)) {
+            throw new IllegalArgumentException(
+                "Refusing to delete '%s': it is not named after the skill '%s'".formatted(path, skillName));
         }
 
         if (Files.isSymbolicLink(path)) {
             Files.delete(path);
         }
-        else if (Files.isDirectory(path)) {
+        else if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)
+                && Files.isRegularFile(path.resolve("SKILL.md"), LinkOption.NOFOLLOW_LINKS)) {
             deleteDirectoryRecursive(path);
         }
+        else {
+            throw new IllegalArgumentException(
+                "Refusing to delete '%s': it is neither a symbolic link nor a skill directory".formatted(path));
+        }
+    }
+
+    /**
+     * Checks that a name chosen by the user can be safely used as a file name.
+     *
+     * @param name the name to check
+     * @param description what the name identifies, for the error message (e.g. "collection name")
+     * @return the name
+     * @throws IllegalArgumentException if the name is not a simple file name
+     */
+    public static String requireSimpleName(String name, String description) {
+        Assert.hasText(description, "description must not be empty");
+        if (!StringUtils.hasText(name) || !SIMPLE_NAME_PATTERN.matcher(name).matches()) {
+            throw new IllegalArgumentException(
+                "Invalid %s '%s'. Use only letters, digits, '.', '_' and '-', starting with a letter or digit."
+                    .formatted(description, name));
+        }
+        return name;
+    }
+
+    /**
+     * Resolves a file named after a name chosen by the user inside the given directory,
+     * refusing names that would resolve to a file outside of it.
+     *
+     * @param directory the directory the file belongs to
+     * @param name the name chosen by the user
+     * @param extension the file extension, including the dot (e.g. ".json")
+     * @return the path of the file
+     * @throws IllegalArgumentException if the file would be outside the directory
+     */
+    public static Path resolveNamedFile(Path directory, String name, String extension) {
+        Assert.notNull(directory, "directory must not be null");
+        Assert.hasText(name, "name must not be empty");
+        Assert.notNull(extension, "extension must not be null");
+
+        Path normalizedDirectory = directory.toAbsolutePath().normalize();
+        Path file = normalizedDirectory.resolve(name + extension).normalize();
+        if (!normalizedDirectory.equals(file.getParent())) {
+            throw new IllegalArgumentException("Invalid name '%s': it must not contain path separators.".formatted(name));
+        }
+        return file;
     }
 
     /**

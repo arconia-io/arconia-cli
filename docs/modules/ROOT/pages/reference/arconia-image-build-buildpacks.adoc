@@ -1,0 +1,55 @@
+= ARCONIA IMAGE BUILD BUILDPACKS
+
+== NAME
+
+arconia image build buildpacks -- Package a Spring Boot application as a container image using Buildpacks.
+
+== SYNOPSIS
+
+[source]
+----
+arconia image build buildpacks [-h] [-t=<image-name>] [--builder-image=<builder-image>] [--run-image=<run-image>] [--clean-cache] [--publish-image] [--image-platform=<image-platform>] [--clean] [--skip-tests] [--verbose] [--debug] [<param>]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*-t*, *--image-name*=<image-name>::
+Name of the image to build (e.g. ghcr.io/arconia-io/configuration-service)
+
+*--builder-image*=<builder-image>::
+Name of the Buildpacks Builder image to use (e.g. docker.io/paketobuildpacks/builder-noble-java-tiny)
+
+*--run-image*=<run-image>::
+Name of the Buildpacks Run image to use (e.g. docker.io/paketobuildpacks/ubuntu-noble-run-tiny)
+
+*--clean-cache*::
+Clean the Buildpacks local cache before building
+
+*--publish-image*::
+Publish the generated image to an OCI registry
+
+*--image-platform*=<image-platform>::
+Platform for the image to build (e.g. linux/amd64). Repeat the option or separate values with commas for multi-arch builds. Defaults to the platform of the host machine
+
+*--clean*::
+Perform a clean build
+
+*--skip-tests*::
+Skip tests
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+
+== ARGUMENTS
+
+*<param>*::
+Additional parameters passed as they are to the underlying tool. Put them after '--' (e.g. '-- --info')
+

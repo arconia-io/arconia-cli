@@ -46,9 +46,13 @@ The following options are available:
 |`-`
 |Spring AI target version to upgrade to.
 
-|`--verbose` or `-v`
+|`--verbose`
 |`false`
-|Include verbose output.
+|Show what the CLI is doing and, when a command fails, the full error details.
+
+|`--debug`
+|`false`
+|Like `--verbose`, and also show diagnostic logs.
 
 |`--help` or `-h`
 |

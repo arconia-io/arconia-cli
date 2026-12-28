@@ -63,9 +63,13 @@ a|The path to the Dockerfile or Containerfile to use for building the container 
 |_(auto-detected)_
 |The OCI runtime to use for building the container image. Supported values: `docker`, `podman`. If not specified, the CLI checks for Podman first, then falls back to Docker.
 
-|`--verbose` or `-v`
+|`--verbose`
 |`false`
-|Include verbose output.
+|Show what the CLI is doing and, when a command fails, the full error details.
+
+|`--debug`
+|`false`
+|Like `--verbose`, and also show diagnostic logs.
 
 |`--help` or `-h`
 |

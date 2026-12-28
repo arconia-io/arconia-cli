@@ -1,0 +1,34 @@
+= ARCONIA SKILLS COLLECTION
+
+== NAME
+
+arconia skills collection -- Manage agent skills collections.
+
+== SYNOPSIS
+
+[source]
+----
+arconia skills collection [-h] [--verbose] [--debug] [COMMAND]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+
+== COMMANDS
+
+* xref:reference/arconia-skills-collection-add.adoc[*add*] - Register a collection and fetch its contents into the local cache.
+* xref:reference/arconia-skills-collection-list.adoc[*list*] - List the skills available in a collection. Without options, all registered collections are listed.
+* xref:reference/arconia-skills-collection-update.adoc[*update*] - Check for newer versions of registered collections and update them.
+* xref:reference/arconia-skills-collection-remove.adoc[*remove*] - Remove a collection from the local Arconia CLI configuration.
+* xref:reference/arconia-skills-collection-push.adoc[*push*] - Build and push a skills collection as an OCI Index.
+

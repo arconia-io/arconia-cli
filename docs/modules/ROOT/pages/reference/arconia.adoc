@@ -1,0 +1,43 @@
+= ARCONIA
+
+== NAME
+
+arconia -- Develop, build, and maintain Java applications with Arconia.
+
+== SYNOPSIS
+
+[source]
+----
+arconia [-hv] [--verbose] [--debug] [COMMAND]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*-v*, *--version*::
+Displays version information of the command
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+
+== COMMANDS
+
+* xref:reference/arconia-create.adoc[*create*] - Create a new Java project from a template.
+* xref:reference/arconia-dev.adoc[*dev*] - Run a Spring Boot application in dev mode.
+* xref:reference/arconia-build.adoc[*build*] - Build a Java application.
+* xref:reference/arconia-test.adoc[*test*] - Run tests for a Java application.
+* xref:reference/arconia-image.adoc[*image*] - Build and manage container images for Spring Boot applications.
+* xref:reference/arconia-update.adoc[*update*] - Update project dependencies and build tool versions.
+* xref:reference/arconia-rewrite.adoc[*rewrite*] - Discover and run OpenRewrite recipes to migrate or refactor a Java application.
+* xref:reference/arconia-template.adoc[*template*] - Manage and publish project templates.
+* xref:reference/arconia-skills.adoc[*skills*] - Manage and publish agent skills.
+* xref:reference/arconia-help.adoc[*help*] - Display help information about the Arconia CLI or one of its commands.
+* xref:reference/arconia-version.adoc[*version*] - Display version information about the Arconia CLI.
+

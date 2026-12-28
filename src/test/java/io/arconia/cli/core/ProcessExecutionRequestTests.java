@@ -1,18 +1,13 @@
 package io.arconia.cli.core;
 
 import java.io.File;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import picocli.CommandLine;
-import picocli.CommandLine.Model.CommandSpec;
-
-import io.arconia.cli.commands.options.OutputOptions;
+import io.arconia.cli.testsupport.TestConsole;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -25,30 +20,18 @@ class ProcessExecutionRequestTests {
     @TempDir
     File tempDir;
 
-    private OutputOptions createOutputOptions() {
-        var outputOptions = new OutputOptions();
-        var spec = CommandSpec.create()
-            .name("test-cmd")
-            .addMixin("outputOptions", CommandSpec.forAnnotatedObject(outputOptions));
-        var cmd = new CommandLine(spec);
-        cmd.setOut(new PrintWriter(new StringWriter()));
-        cmd.setErr(new PrintWriter(new StringWriter()));
-        cmd.parseArgs();
-        return outputOptions;
-    }
-
     @Test
     void buildsSuccessfullyWithRequiredFields() {
         var request = ProcessExecutionRequest.builder()
                 .command(List.of("echo", "hello"))
                 .targetDirectory(tempDir)
-                .outputOptions(createOutputOptions())
+                .console(new TestConsole())
                 .build();
 
         assertThat(request.command()).containsExactly("echo", "hello");
         assertThat(request.targetDirectory()).isEqualTo(tempDir);
         assertThat(request.environmentVariables()).isEmpty();
-        assertThat(request.outputOptions()).isNotNull();
+        assertThat(request.console()).isNotNull();
     }
 
     @Test
@@ -57,7 +40,7 @@ class ProcessExecutionRequestTests {
                 .command(List.of("echo", "hello"))
                 .targetDirectory(tempDir)
                 .environmentVariables(Map.of("MY_VAR", "my_value"))
-                .outputOptions(createOutputOptions())
+                .console(new TestConsole())
                 .build();
 
         assertThat(request.command()).containsExactly("echo", "hello");
@@ -68,7 +51,7 @@ class ProcessExecutionRequestTests {
     void whenCommandIsNullThenThrow() {
         assertThatThrownBy(() -> ProcessExecutionRequest.builder()
                 .targetDirectory(tempDir)
-                .outputOptions(createOutputOptions())
+                .console(new TestConsole())
                 .build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("command cannot be null or empty");
@@ -79,7 +62,7 @@ class ProcessExecutionRequestTests {
         assertThatThrownBy(() -> ProcessExecutionRequest.builder()
                 .command(List.of())
                 .targetDirectory(tempDir)
-                .outputOptions(createOutputOptions())
+                .console(new TestConsole())
                 .build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("command cannot be null or empty");
@@ -89,7 +72,7 @@ class ProcessExecutionRequestTests {
     void whenTargetDirectoryIsNullThenThrow() {
         assertThatThrownBy(() -> ProcessExecutionRequest.builder()
                 .command(List.of("true"))
-                .outputOptions(createOutputOptions())
+                .console(new TestConsole())
                 .build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("targetDirectory cannot be null");
@@ -101,7 +84,7 @@ class ProcessExecutionRequestTests {
         assertThatThrownBy(() -> ProcessExecutionRequest.builder()
                 .command(List.of("true"))
                 .targetDirectory(nonExistentDir)
-                .outputOptions(createOutputOptions())
+                .console(new TestConsole())
                 .build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("targetDirectory must be an existing directory");
@@ -113,20 +96,20 @@ class ProcessExecutionRequestTests {
                 .command(List.of("true"))
                 .targetDirectory(tempDir)
                 .environmentVariables(null)
-                .outputOptions(createOutputOptions())
+                .console(new TestConsole())
                 .build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("environmentVariables cannot be null");
     }
 
     @Test
-    void whenOutputOptionsIsNullThenThrow() {
+    void whenConsoleIsNullThenThrow() {
         assertThatThrownBy(() -> ProcessExecutionRequest.builder()
                 .command(List.of("true"))
                 .targetDirectory(tempDir)
                 .build())
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("outputOptions cannot be null");
+                .hasMessageContaining("console cannot be null");
     }
 
     @Test
@@ -134,7 +117,7 @@ class ProcessExecutionRequestTests {
         var request = ProcessExecutionRequest.builder()
                 .command(List.of("true"))
                 .targetDirectory(tempDir)
-                .outputOptions(createOutputOptions())
+                .console(new TestConsole())
                 .build();
 
         assertThat(request.environmentVariables()).isEmpty();

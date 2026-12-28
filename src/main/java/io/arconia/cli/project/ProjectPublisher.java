@@ -17,7 +17,7 @@ import land.oras.Registry;
 
 import io.arconia.cli.artifact.ArtifactInfo;
 import io.arconia.cli.artifact.ArtifactPublisher;
-import io.arconia.cli.commands.options.OutputOptions;
+import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
 import io.arconia.cli.project.oci.ProjectAnnotations;
 import io.arconia.cli.project.oci.ProjectConfig;
@@ -30,13 +30,13 @@ import io.arconia.cli.utils.IoUtils;
  */
 public final class ProjectPublisher {
 
-    private final OutputOptions outputOptions;
+    private final CliConsole console;
     private final Registry registry;
 
-    public ProjectPublisher(Registry registry, OutputOptions outputOptions) {
+    public ProjectPublisher(Registry registry, CliConsole console) {
         Assert.notNull(registry, "registry cannot be null");
-        Assert.notNull(outputOptions, "outputOptions cannot be null");
-        this.outputOptions = outputOptions;
+        Assert.notNull(console, "console cannot be null");
+        this.console = console;
         this.registry = registry;
     }
 
@@ -57,7 +57,7 @@ public final class ProjectPublisher {
 
         Map<String, String> projectAnnotations = ProjectAnnotations.computeAnnotations(projectConfig, arguments.projectPath(), arguments.tag(), arguments.annotations());
 
-        outputOptions.info("Publishing project '%s'...".formatted(projectConfig.name()));
+        console.info("Publishing project '%s'...".formatted(projectConfig.name()));
 
         ArtifactPublisher artifactPublisher = new ArtifactPublisher(registry);
         ContainerRef containerRef = ContainerRef.parse(arguments.ref()).withTag(arguments.tag());
@@ -70,9 +70,9 @@ public final class ProjectPublisher {
                 .contentType(ProjectMediaTypes.PROJECT_ARTIFACT_CONTENT_LAYER)
                 .build());
 
-        outputOptions.info("Published project '%s'".formatted(projectConfig.name()));
-        outputOptions.info("OCI Artifact: %s".formatted(containerRef));
-        outputOptions.info("Digest: %s".formatted(manifest.getDigest()));
+        console.info("Published project '%s'".formatted(projectConfig.name()));
+        console.info("OCI Artifact: %s".formatted(containerRef));
+        console.info("Digest: %s".formatted(manifest.getDigest()));
 
         ProjectPushReport report = ProjectPushReport.builder()
                 .artifact(ProjectPushReport.ArtifactEntry.builder()
@@ -90,7 +90,7 @@ public final class ProjectPublisher {
         if (StringUtils.hasText(arguments.reportFileName())) {
             Path reportPath = Path.of(arguments.reportFileName()).toAbsolutePath();
             report.save(reportPath);
-            outputOptions.info("Report: %s".formatted(reportPath));
+            console.info("Report: %s".formatted(reportPath));
         }
 
         return report;
@@ -104,16 +104,16 @@ public final class ProjectPublisher {
 
         List<Path> projectPaths = IoUtils.discoverSubDirectoriesWithFile(arguments.projectPath(), ProjectConfigParser.CONFIG_FILE_NAME);
 
-        outputOptions.newLine();
+        console.newLine();
         if (projectPaths.isEmpty()) {
             throw new CliException("No project directories found under: %s".formatted(arguments.projectPath()));
         }
 
-        outputOptions.info("Discovered %d project(s) under %s".formatted(projectPaths.size(), arguments.projectPath()));
+        console.info("Discovered %d project(s) under %s".formatted(projectPaths.size(), arguments.projectPath()));
 
         List<ProjectPushReport> reports = new ArrayList<>();
         for (Path projectPath : projectPaths) {
-            outputOptions.newLine();
+            console.newLine();
             ProjectConfig projectConfig = ProjectConfigParser.parseFromDirectory(projectPath);
             ProjectPushArguments projectPushArguments = ProjectPushArguments.builder()
                     .ref("%s/%s".formatted(arguments.baseRef(), projectConfig.name()))
@@ -131,8 +131,8 @@ public final class ProjectPublisher {
         if (StringUtils.hasText(arguments.reportFileName())) {
             Path reportPath = Path.of(arguments.reportFileName()).toAbsolutePath();
             report.save(reportPath);
-            outputOptions.newLine();
-            outputOptions.info("Report: %s".formatted(reportPath));
+            console.newLine();
+            console.info("Report: %s".formatted(reportPath));
         }
 
         return report;

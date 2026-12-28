@@ -1,0 +1,56 @@
+= ARCONIA TEMPLATE PUSH
+
+== NAME
+
+arconia template push -- Publish a project template as an OCI artifact.
+
+== SYNOPSIS
+
+[source]
+----
+arconia template push [-h] [--ref=<ref> | --base-ref=<base-ref>] [--path=<path>] [--tag=<tag>] [--annotation=<annotation>] [--output-report] [--registry-insecure] [--registry-skip-tls-verify] [--verbose] [--debug]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--ref*=<ref>::
+The full OCI artifact reference for a single project template (e.g. ghcr.io/arconia-io/arconia-templates/server-http)
+
+*--base-ref*=<base-ref>::
+The base OCI reference for all discovered project templates (e.g. ghcr.io/arconia-io/arconia-templates).
+Discovers and pushes all templates found as direct subdirectories of --path
+
+*--path*=<path>::
+Path to the template directory or, with --base-ref, the parent directory to discover templates in.
+Defaults to the current working directory
+
+*--tag*=<tag>::
+The version tag (e.g. 'latest', semantic version number, commit sha)
++
+Default: `latest`
+
+*--annotation*=<annotation>::
+Additional annotation in key=value format (e.g. --annotation org.opencontainers.image.vendor=arconia). Repeat the option for more annotations
+
+*--output-report*=<output-report>::
+Write a publish report file. Uses 'template-push-report.json' when given without a value (use --output-report=<path> for a custom path)
+
+=== Registry options
+
+*--registry-insecure*::
+Call the OCI registry over HTTP instead of HTTPS
+
+*--registry-skip-tls-verify*::
+Allow TLS connections without validating certificates
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+

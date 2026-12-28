@@ -50,9 +50,13 @@ The following options are available:
 |`false`
 |Run the application from the test classpath. Equivalent to `bootTestRun` (Gradle) or `spring-boot:test-run` (Maven). Useful when using Spring Boot's native Testcontainers support without Arconia Dev Services.
 
-|`--verbose` or `-v`
+|`--verbose`
 |`false`
-|Include verbose output.
+|Show what the CLI is doing and, when a command fails, the full error details.
+
+|`--debug`
+|`false`
+|Like `--verbose`, and also show diagnostic logs.
 
 |`--help` or `-h`
 |

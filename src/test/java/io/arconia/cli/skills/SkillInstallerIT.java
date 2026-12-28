@@ -1,0 +1,219 @@
+package io.arconia.cli.skills;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import land.oras.Annotations;
+import land.oras.ArtifactType;
+import land.oras.ContainerRef;
+import land.oras.Registry;
+
+import io.arconia.cli.OciIntegrationTests;
+import io.arconia.cli.artifact.ArtifactInfo;
+import io.arconia.cli.artifact.ArtifactPublisher;
+import io.arconia.cli.project.oci.ProjectConfig;
+import io.arconia.cli.project.oci.ProjectMediaTypes;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * Integration tests for {@link SkillInstaller}.
+ */
+class SkillInstallerIT extends OciIntegrationTests {
+
+    @TempDir
+    Path sourceDir;
+
+    @TempDir
+    Path projectRoot;
+
+    private String registryUrl;
+    private Registry registry;
+    private SkillInstaller installer;
+
+    @BeforeEach
+    void setUp() {
+        registryUrl = zotContainer.getHost() + ":" + zotContainer.getMappedPort(5000);
+        registry = Registry.builder()
+                .withRegistry(registryUrl)
+                .withInsecure(true)
+                .withSkipTlsVerify(true)
+                .build();
+        installer = new SkillInstaller(registry);
+    }
+
+    @Test
+    void installsSkillAndRecordsIt() throws IOException {
+        String ref = publishSkill("install-basic", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request"), "scripts/run.sh", "echo run"));
+
+        SkillInstaller.InstallResult result = installer.install(SkillRef.parse(ref), projectRoot, List.of());
+
+        Path installed = projectRoot.resolve(".agents/skills/pull-request");
+        assertThat(result.skillName()).isEqualTo("pull-request");
+        assertThat(result.installPath()).isEqualTo(installed);
+        assertThat(installed.resolve("SKILL.md")).exists();
+        assertThat(installed.resolve("scripts/run.sh")).hasContent("echo run");
+        assertThat(SkillsLockfile.load(projectRoot).findEntry("pull-request")).isNotNull();
+        assertThat(SkillsManifest.load(projectRoot).findSkill("pull-request")).isNotNull();
+        assertThat(leftovers()).isEmpty();
+    }
+
+    @Test
+    void whenNewVersionInstalledThenFilesOfPreviousVersionAreGone() throws IOException {
+        String first = publishSkill("install-replace", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request"), "old.md", "old"));
+        String second = publishSkill("install-replace", "pull-request", "1.1.0", Map.of("SKILL.md", skillFile("pull-request"), "new.md", "new"));
+        installer.install(SkillRef.parse(first), projectRoot, List.of());
+
+        installer.install(SkillRef.parse(second), projectRoot, List.of());
+
+        Path installed = projectRoot.resolve(".agents/skills/pull-request");
+        assertThat(installed.resolve("new.md")).exists();
+        assertThat(installed.resolve("old.md")).doesNotExist();
+        assertThat(SkillsLockfile.load(projectRoot).findEntry("pull-request").source().tag()).isEqualTo("1.1.0");
+        assertThat(leftovers()).isEmpty();
+    }
+
+    @Test
+    void whenOtherSkillsAreInstalledThenTheyAreLeftUntouched() throws IOException {
+        Path other = Files.createDirectories(projectRoot.resolve(".agents/skills/code-review"));
+        Files.writeString(other.resolve("SKILL.md"), "# mine");
+        String ref = publishSkill("install-others", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request")));
+
+        installer.install(SkillRef.parse(ref), projectRoot, List.of());
+
+        assertThat(other.resolve("SKILL.md")).hasContent("# mine");
+        assertThat(projectRoot.resolve(".agents/skills")).isDirectoryContaining(path -> path.getFileName().toString().equals("pull-request"));
+    }
+
+    @Test
+    void whenSkillNameDiffersFromReferenceThenNothingIsInstalled() throws IOException {
+        // The skill 'pull-request' published under a repository named 'my-skill'
+        Path skillDirectory = createSkillDirectory("pull-request", Map.of("SKILL.md", skillFile("pull-request")));
+        String ref = "%s/install-mismatch/my-skill:1.0.0".formatted(registryUrl);
+        new SkillPublisher(registry).publish(skillDirectory, SkillRef.parse(ref), Map.of());
+
+        assertThatThrownBy(() -> installer.install(SkillRef.parse(ref), projectRoot, List.of()))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("contains the skill 'pull-request'")
+                .hasMessageContaining("does not match the name 'my-skill'");
+
+        assertNothingInstalled();
+    }
+
+    @Test
+    void whenArtifactIsNotASkillThenNothingIsInstalled() throws IOException {
+        Files.writeString(sourceDir.resolve("README.md"), "# Not a skill");
+        String ref = "%s/install-not-a-skill/template:1.0.0".formatted(registryUrl);
+        new ArtifactPublisher(registry).publish(ArtifactInfo.builder()
+                .config(ProjectConfig.builder().name("template").description("A project template").build().toConfig())
+                .annotations(Annotations.empty())
+                .path(sourceDir)
+                .containerRef(ContainerRef.parse(ref))
+                .artifactType(ArtifactType.from(ProjectMediaTypes.PROJECT_ARTIFACT_TYPE))
+                .contentType(ProjectMediaTypes.PROJECT_ARTIFACT_CONTENT_LAYER)
+                .build());
+
+        assertThatThrownBy(() -> installer.install(SkillRef.parse(ref), projectRoot, List.of()))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("is not an agent skill");
+
+        assertNothingInstalled();
+    }
+
+    @Test
+    void whenVendorDirectoryHoldsUserContentThenNothingIsInstalled() throws IOException {
+        Path userContent = Files.createDirectories(projectRoot.resolve(".claude/skills/pull-request"));
+        Files.writeString(userContent.resolve("notes.md"), "my own notes");
+        String ref = publishSkill("install-vendor-conflict", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request")));
+
+        assertThatThrownBy(() -> installer.install(SkillRef.parse(ref), projectRoot, List.of(".claude/skills")))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("was not created by the Arconia CLI");
+
+        assertThat(userContent.resolve("notes.md")).hasContent("my own notes");
+        assertNothingInstalled();
+    }
+
+    @Test
+    void whenInstalledAgainThenVendorSymlinkIsReplaced() throws IOException {
+        String ref = publishSkill("install-vendor-link", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request")));
+        installer.install(SkillRef.parse(ref), projectRoot, List.of(".claude/skills"));
+
+        installer.install(SkillRef.parse(ref), projectRoot, List.of(".claude/skills"));
+
+        Path link = projectRoot.resolve(".claude/skills/pull-request");
+        assertThat(Files.isSymbolicLink(link)).isTrue();
+        assertThat(link.resolve("SKILL.md")).exists();
+    }
+
+    @Test
+    void whenInstallPathIsNotASkillDirectoryThenItIsKept() throws IOException {
+        Path existing = Files.createDirectories(projectRoot.resolve(".agents/skills/pull-request"));
+        Files.writeString(existing.resolve("notes.md"), "not a skill");
+        String ref = publishSkill("install-existing", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request")));
+
+        assertThatThrownBy(() -> installer.install(SkillRef.parse(ref), projectRoot, List.of()))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("is not a skill directory");
+
+        assertThat(existing.resolve("notes.md")).hasContent("not a skill");
+        assertThat(leftovers()).isEmpty();
+    }
+
+    private String publishSkill(String namespace, String name, String tag, Map<String, String> files) throws IOException {
+        Path skillDirectory = createSkillDirectory(name, files);
+        String ref = "%s/%s/%s:%s".formatted(registryUrl, namespace, name, tag);
+        new SkillPublisher(registry).publish(skillDirectory, SkillRef.parse(ref), Map.of());
+        return ref;
+    }
+
+    private Path createSkillDirectory(String name, Map<String, String> files) throws IOException {
+        Path skillDirectory = Files.createTempDirectory(sourceDir, "skill").resolve(name);
+        for (var file : files.entrySet()) {
+            Path path = skillDirectory.resolve(file.getKey());
+            Files.createDirectories(path.getParent());
+            Files.writeString(path, file.getValue());
+        }
+        return skillDirectory;
+    }
+
+    private static String skillFile(String name) {
+        return """
+                ---
+                name: %s
+                description: A test skill.
+                license: Apache-2.0
+                ---
+                # Test skill
+                """.formatted(name);
+    }
+
+    private void assertNothingInstalled() throws IOException {
+        assertThat(projectRoot.resolve(".agents")).doesNotExist();
+        assertThat(projectRoot.resolve("skills.json")).doesNotExist();
+        assertThat(projectRoot.resolve("skills.lock.json")).doesNotExist();
+        assertThat(leftovers()).isEmpty();
+    }
+
+    /**
+     * Temporary directories left behind in the project by the installer.
+     */
+    private List<Path> leftovers() throws IOException {
+        try (var entries = Files.list(projectRoot)) {
+            return entries
+                    .filter(path -> path.getFileName().toString().startsWith(".arconia-tmp"))
+                    .filter(path -> Files.exists(path, LinkOption.NOFOLLOW_LINKS))
+                    .toList();
+        }
+    }
+
+}

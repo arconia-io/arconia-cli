@@ -1,0 +1,54 @@
+= ARCONIA CREATE
+
+== NAME
+
+arconia create -- Create a new Java project from a template.
+
+== SYNOPSIS
+
+[source]
+----
+arconia create [-h] [--name=<name>] [--template=<template>] [--group=<group>] [--description=<description>] [--package-name=<package-name>] [--path=<path>] [--registry-insecure] [--registry-skip-tls-verify] [--verbose] [--debug]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--name*=<name>::
+The name of the project to create
+
+*--template*=<template>::
+The project template to use (e.g. 'ghcr.io/arconia-io/arconia-templates/server-http' or 'server-http')
+
+*--group*=<group>::
+The group ID for the project
++
+Default: `com.example`
+
+*--description*=<description>::
+The description for the project
+
+*--package-name*=<package-name>::
+The package name for the project
+
+*--path*=<path>::
+The path where the project will be created. Defaults to the current working directory
+
+=== Registry options
+
+*--registry-insecure*::
+Call the OCI registry over HTTP instead of HTTPS
+
+*--registry-skip-tls-verify*::
+Allow TLS connections without validating certificates
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+

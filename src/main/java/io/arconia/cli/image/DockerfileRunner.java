@@ -11,7 +11,7 @@ import org.springframework.util.StringUtils;
 
 import io.arconia.cli.build.BuildArguments;
 import io.arconia.cli.build.BuildToolRunner;
-import io.arconia.cli.commands.options.OutputOptions;
+import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
 import io.arconia.cli.core.ProcessExecutionRequest;
 import io.arconia.cli.core.ProcessExecutor;
@@ -22,17 +22,17 @@ import io.arconia.cli.utils.IoUtils;
  */
 public class DockerfileRunner implements ImageToolRunner {
 
-    private final OutputOptions outputOptions;
+    private final CliConsole console;
     private final BuildToolRunner buildToolRunner;
     private final Path projectPath;
     private final OciRuntime ociRuntime;
 
-    public DockerfileRunner(OutputOptions outputOptions, List<String> additionalParameters, OciRuntime ociRuntime) {
-        Assert.notNull(outputOptions, "outputOptions cannot be null");
+    public DockerfileRunner(CliConsole console, List<String> additionalParameters, OciRuntime ociRuntime) {
+        Assert.notNull(console, "console cannot be null");
         Assert.notNull(additionalParameters, "additionalParameters cannot be null");
         Assert.notNull(ociRuntime, "ociRuntime cannot be null");
-        this.outputOptions = outputOptions;
-        this.buildToolRunner = BuildToolRunner.create(outputOptions, additionalParameters);
+        this.console = console;
+        this.buildToolRunner = BuildToolRunner.create(console, additionalParameters);
         this.projectPath = IoUtils.getProjectPath();
         this.ociRuntime = ociRuntime;
     }
@@ -42,23 +42,23 @@ public class DockerfileRunner implements ImageToolRunner {
         ProcessExecutor.execute(ProcessExecutionRequest.builder()
                         .command(command)
                         .targetDirectory(projectPath.toFile())
-                        .outputOptions(outputOptions)
+                        .console(console)
                         .build());
     }
 
     public void build(String imageName, @Nullable String dockerfile) {
         Assert.hasText(imageName, "imageName cannot be null");
 
-        outputOptions.info("Building application...");
-        outputOptions.newLine();
+        console.info("Building application...");
+        console.newLine();
         buildToolRunner.build(BuildArguments.builder().skipTests(true).build());
 
-        outputOptions.newLine();
-        outputOptions.info("====================================");
-        outputOptions.newLine();
+        console.newLine();
+        console.info("====================================");
+        console.newLine();
 
-        outputOptions.info("Building container image...");
-        outputOptions.newLine();
+        console.info("Building container image...");
+        console.newLine();
         var dockerfilePath = getDockerfilePath(dockerfile);
         var command = constructImageCommand("build", imageName, dockerfilePath);
         call(command);
@@ -78,7 +78,7 @@ public class DockerfileRunner implements ImageToolRunner {
         if (StringUtils.hasText(dockerfile)) {
             Path dockerfilePath = Path.of(dockerfile).toAbsolutePath();
             if (dockerfilePath.toFile().isFile()) {
-                outputOptions.verbose("Dockerfile/Containerfile: %s".formatted(dockerfilePath));
+                console.verbose("Dockerfile/Containerfile: %s".formatted(dockerfilePath));
                 return dockerfilePath;
             }
             throw new CliException("Cannot find Dockerfile or Containerfile at the specified path: %s".formatted(dockerfile));
@@ -96,7 +96,7 @@ public class DockerfileRunner implements ImageToolRunner {
 
         for (Path candidate : candidates) {
             if (candidate.toFile().isFile()) {
-                outputOptions.verbose("Dockerfile/Containerfile: %s".formatted(candidate));
+                console.verbose("Dockerfile/Containerfile: %s".formatted(candidate));
                 return candidate;
             }
         }

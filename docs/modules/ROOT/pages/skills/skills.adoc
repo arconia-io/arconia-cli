@@ -60,21 +60,21 @@ arconia skills add --name my-skill --agent claude --agent vibe
 
 |`--ref`
 |
-|The OCI artifact reference for the agent skill. Can be specified multiple times.
+|The OCI artifact reference for the agent skill. Repeat the option or separate values with commas.
 
 |`--name`
 |
-|The skill name to look up from a registered collection. Can be specified multiple times.
+|The skill name to look up from a registered collection. Repeat the option or separate values with commas.
 
 |`--agent`
 |
-|Additional agent vendors to also install the skill for. Can be specified multiple times. See <<Multi-Agent Vendor Support>> for supported values.
+|Additional agent vendors to also install the skill for. Repeat the option or separate values with commas. See <<Multi-Agent Vendor Support>> for supported values.
 
 |`--collection`
 |
 |The registered collection alias to search. If omitted, searches all registered collections.
 
-|`--project-dir`
+|`--path`
 |_(current directory)_
 |The project root directory.
 
@@ -102,7 +102,7 @@ arconia skills install
 |===
 |Option |Default |Description
 
-|`--project-dir`
+|`--path`
 |_(current directory)_
 |The project root directory.
 
@@ -130,7 +130,7 @@ arconia skills list
 |===
 |Option |Default |Description
 
-|`--project-dir`
+|`--path`
 |_(current directory)_
 |The project root directory.
 |===
@@ -152,13 +152,13 @@ arconia skills remove --name <skill-name>
 
 |`--name` (required)
 |
-|The name of the agent skill to remove. Can be specified multiple times.
+|The name of the agent skill to remove. Repeat the option or separate values with commas.
 
 |`--yes` or `-y`
 |`false`
-|Skip confirmation prompt.
+|Do not ask for confirmation before deleting files. Required when the command does not run in a terminal (e.g. in a script or CI pipeline), where nobody could answer.
 
-|`--project-dir`
+|`--path`
 |_(current directory)_
 |The project root directory.
 |===
@@ -181,13 +181,13 @@ arconia skills update --name some-skill
 
 |`--name`
 |
-|Update a specific skill by name. Can be specified multiple times. If omitted, updates all installed skills.
+|Update a specific skill by name. Repeat the option or separate values with commas. If omitted, updates all installed skills.
 
 |`--all`
 |`false`
 |Update all agent skills in the project.
 
-|`--project-dir`
+|`--path`
 |_(current directory)_
 |The project root directory.
 
@@ -243,7 +243,7 @@ arconia skills push --all --ref ghcr.io/org/repo/skills --path skills/ --tag 1.0
 
 |`--output-report`
 |`publish-skills-report.json`
-|Write a publish report JSON file recording the published artifact(s) including their immutable digests. Defaults to `publish-skills-report.json` when specified without a path. Works with both single and batch (`--all`) push. The report can be used for downstream operations such as collection pushing (`skills collection push --from-report`), artifact signing (e.g. cosign), or SLSA provenance attestation.
+|Write a publish report JSON file recording the published artifact(s) including their immutable digests. Defaults to `publish-skills-report.json` when specified without a value. Use `--output-report=<path>` for a different path. Works with both single and batch (`--all`) push. The report can be used for downstream operations such as collection pushing (`skills collection push --from-report`), artifact signing (e.g. cosign), or SLSA provenance attestation.
 
 |`--registry-insecure`
 |`false`

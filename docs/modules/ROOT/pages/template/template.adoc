@@ -51,7 +51,7 @@ arconia template init \
 
 |`--label`
 |
-|Labels for the template (e.g. `--label spring-boot --label http`). Can be specified multiple times.
+|Labels for the template (e.g. `--label spring-boot --label http`). Repeat the option or separate values with commas.
 
 |`--path`
 |_(current directory)_
@@ -61,9 +61,13 @@ arconia template init \
 |`false`
 |Overwrite an existing `project.yml` file.
 
-|`--verbose` or `-v`
+|`--verbose`
 |`false`
-|Include verbose output.
+|Show what the CLI is doing and, when a command fails, the full error details.
+
+|`--debug`
+|`false`
+|Like `--verbose`, and also show diagnostic logs.
 
 |`--help` or `-h`
 |
@@ -98,9 +102,13 @@ arconia template list --name arconia-project-templates
 |`false`
 |Allow TLS connections without validating certificates.
 
-|`--verbose` or `-v`
+|`--verbose`
 |`false`
-|Include verbose output.
+|Show what the CLI is doing and, when a command fails, the full error details.
+
+|`--debug`
+|`false`
+|Like `--verbose`, and also show diagnostic logs.
 
 |`--help` or `-h`
 |
@@ -142,11 +150,11 @@ arconia template push --base-ref ghcr.io/arconia-io/arconia-templates --output-r
 
 |`--annotation`
 |
-|Additional annotations in key=value format (e.g. `--annotation org.opencontainers.image.vendor=arconia`). Can be specified multiple times.
+|Additional annotations in key=value format (e.g. `--annotation org.opencontainers.image.vendor=arconia`). Repeat the option for more annotations.
 
 |`--output-report`
 |`template-push-report.json`
-|Write a publish report file. Defaults to `template-push-report.json` when specified without a path. The report can be used for downstream operations such as catalog publishing (`arconia template catalog push --from-report`), artifact signing (e.g. cosign), or SLSA provenance attestation.
+|Write a publish report file. Defaults to `template-push-report.json` when specified without a value. Use `--output-report=<path>` for a different path. The report can be used for downstream operations such as catalog publishing (`arconia template catalog push --from-report`), artifact signing (e.g. cosign), or SLSA provenance attestation.
 
 |`--registry-insecure`
 |`false`
@@ -156,9 +164,13 @@ arconia template push --base-ref ghcr.io/arconia-io/arconia-templates --output-r
 |`false`
 |Allow TLS connections without validating certificates.
 
-|`--verbose` or `-v`
+|`--verbose`
 |`false`
-|Include verbose output.
+|Show what the CLI is doing and, when a command fails, the full error details.
+
+|`--debug`
+|`false`
+|Like `--verbose`, and also show diagnostic logs.
 
 |`--help` or `-h`
 |

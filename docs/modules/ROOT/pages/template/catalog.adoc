@@ -37,9 +37,13 @@ arconia template catalog add \
 |`false`
 |Allow TLS connections without validating certificates.
 
-|`--verbose` or `-v`
+|`--verbose`
 |`false`
-|Include verbose output.
+|Show what the CLI is doing and, when a command fails, the full error details.
+
+|`--debug`
+|`false`
+|Like `--verbose`, and also show diagnostic logs.
 
 |`--help` or `-h`
 |
@@ -74,9 +78,13 @@ arconia template catalog update --name arconia-project-templates
 |`false`
 |Allow TLS connections without validating certificates.
 
-|`--verbose` or `-v`
+|`--verbose`
 |`false`
-|Include verbose output.
+|Show what the CLI is doing and, when a command fails, the full error details.
+
+|`--debug`
+|`false`
+|Like `--verbose`, and also show diagnostic logs.
 
 |`--help` or `-h`
 |
@@ -110,9 +118,13 @@ arconia template catalog remove --name arconia-project-templates
 |`false`
 |Allow TLS connections without validating certificates.
 
-|`--verbose` or `-v`
+|`--verbose`
 |`false`
-|Include verbose output.
+|Show what the CLI is doing and, when a command fails, the full error details.
+
+|`--debug`
+|`false`
+|Like `--verbose`, and also show diagnostic logs.
 
 |`--help` or `-h`
 |
@@ -164,19 +176,19 @@ arconia template catalog push \
 
 |`--from-report`
 |`template-push-report.json`
-|Path to a push report file (from `arconia template push --output-report`). Defaults to `template-push-report.json` when specified without a path.
+|Path to a push report file (from `arconia template push --output-report`). Defaults to `template-push-report.json` when specified without a value. Use `--from-report=<path>` for a different path.
 
 |`--template`
 |
-|Explicit template OCI references to include (e.g. `--template ghcr.io/arconia-io/arconia-templates/server-http:1.0.0`). Can be specified multiple times.
+|Explicit template OCI references to include (e.g. `--template ghcr.io/arconia-io/arconia-templates/server-http:1.0.0`). Repeat the option or separate values with commas.
 
 |`--annotation`
 |
-|Additional annotations in key=value format (e.g. `--annotation org.opencontainers.image.vendor=arconia`). Can be specified multiple times.
+|Additional annotations in key=value format (e.g. `--annotation org.opencontainers.image.vendor=arconia`). Repeat the option for more annotations.
 
 |`--output-report`
 |`template-catalog-push-report.json`
-|Write a publish report file. Defaults to `template-catalog-push-report.json` when specified without a path. The report can be used for downstream operations such as artifact signing (e.g. cosign) or SLSA provenance attestation.
+|Write a publish report file. Defaults to `template-catalog-push-report.json` when specified without a value. Use `--output-report=<path>` for a different path. The report can be used for downstream operations such as artifact signing (e.g. cosign) or SLSA provenance attestation.
 
 |`--registry-insecure`
 |`false`
@@ -186,9 +198,13 @@ arconia template catalog push \
 |`false`
 |Allow TLS connections without validating certificates.
 
-|`--verbose` or `-v`
+|`--verbose`
 |`false`
-|Include verbose output.
+|Show what the CLI is doing and, when a command fails, the full error details.
+
+|`--debug`
+|`false`
+|Like `--verbose`, and also show diagnostic logs.
 
 |`--help` or `-h`
 |

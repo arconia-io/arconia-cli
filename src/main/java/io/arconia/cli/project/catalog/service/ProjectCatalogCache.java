@@ -12,6 +12,7 @@ import land.oras.Index;
 
 import io.arconia.cli.artifact.ArtifactAnnotations;
 import io.arconia.cli.json.JsonParser;
+import io.arconia.cli.utils.IoUtils;
 import io.arconia.cli.project.oci.ProjectAnnotations;
 import io.arconia.cli.utils.SystemUtils;
 
@@ -67,7 +68,7 @@ public final class ProjectCatalogCache {
 
     public static Path resolveCacheFileForCatalog(String catalogName) {
         Assert.hasText(catalogName, "catalogName cannot be empty");
-        return resolveCacheDirectory().resolve(catalogName + ".json");
+        return IoUtils.resolveNamedFile(resolveCacheDirectory(), catalogName, ".json");
     }
 
     private static Path resolveCacheDirectory() {

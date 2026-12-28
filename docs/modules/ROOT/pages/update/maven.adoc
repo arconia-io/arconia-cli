@@ -42,9 +42,13 @@ The following options are available:
 |`false`
 |Preview the changes that would be made without modifying any files. Recommended before applying the update.
 
-|`--verbose` or `-v`
+|`--verbose`
 |`false`
-|Include verbose output.
+|Show what the CLI is doing and, when a command fails, the full error details.
+
+|`--debug`
+|`false`
+|Like `--verbose`, and also show diagnostic logs.
 
 |`--help` or `-h`
 |

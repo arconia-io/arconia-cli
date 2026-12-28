@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.util.Assert;
 
 import io.arconia.cli.json.JsonParser;
+import io.arconia.cli.utils.IoUtils;
 import io.arconia.cli.utils.SystemUtils;
 
 /**
@@ -128,7 +129,7 @@ public final class SkillCollectionCache {
      */
     public static Path cacheFile(String collectionName) {
         Assert.hasText(collectionName, "collectionName must not be empty");
-        return cacheDir().resolve(collectionName + ".json");
+        return IoUtils.resolveNamedFile(cacheDir(), collectionName, ".json");
     }
 
     /**

@@ -1,0 +1,40 @@
+= ARCONIA TEMPLATE CATALOG ADD
+
+== NAME
+
+arconia template catalog add -- Register a template catalog with the Arconia CLI configuration.
+
+== SYNOPSIS
+
+[source]
+----
+arconia template catalog add [-h] --name=<name> --ref=<ref> [--registry-insecure] [--registry-skip-tls-verify] [--verbose] [--debug]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--name*=<name>::
+The name of the template catalog (e.g. arconia-project-templates)
+
+*--ref*=<ref>::
+The OCI artifact reference for the catalog (e.g. ghcr.io/arconia-io/arconia-templates/catalog)
+
+=== Registry options
+
+*--registry-insecure*::
+Call the OCI registry over HTTP instead of HTTPS
+
+*--registry-skip-tls-verify*::
+Allow TLS connections without validating certificates
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+

@@ -15,7 +15,7 @@ import io.arconia.cli.artifact.ArtifactRegistry;
 import io.arconia.cli.build.BuildArguments;
 import io.arconia.cli.build.BuildImageArguments;
 import io.arconia.cli.build.BuildToolRunner;
-import io.arconia.cli.commands.options.OutputOptions;
+import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
 
 /**
@@ -24,13 +24,13 @@ import io.arconia.cli.core.CliException;
 public class BuildpacksRunner implements ImageToolRunner {
 
     private final BuildToolRunner buildToolRunner;
-    private final OutputOptions outputOptions;
+    private final CliConsole console;
 
-    public BuildpacksRunner(OutputOptions outputOptions, List<String> additionalParameters) {
-        Assert.notNull(outputOptions, "outputOptions cannot be null");
+    public BuildpacksRunner(CliConsole console, List<String> additionalParameters) {
+        Assert.notNull(console, "console cannot be null");
         Assert.notNull(additionalParameters, "additionalParameters cannot be null");
-        this.outputOptions = outputOptions;
-        this.buildToolRunner = BuildToolRunner.create(outputOptions, additionalParameters);
+        this.console = console;
+        this.buildToolRunner = BuildToolRunner.create(console, additionalParameters);
     }
 
     public void build(BuildArguments buildArguments) {
@@ -82,10 +82,10 @@ public class BuildpacksRunner implements ImageToolRunner {
             throw new CliException("Image name '%s' must include a tag (e.g. myregistry/myapp:1.0) for multi-arch builds".formatted(imageName));
         }
 
-        outputOptions.newLine();
-        outputOptions.info("Starting multi-arch build for %d platform(s): %s".formatted(
+        console.newLine();
+        console.info("Starting multi-arch build for %d platform(s): %s".formatted(
                 platforms.size(), String.join(", ", platforms)));
-        outputOptions.newLine();
+        console.newLine();
 
         List<MultiArchImagePublisher.PlatformImage> builtImages = new ArrayList<>();
 
@@ -93,10 +93,10 @@ public class BuildpacksRunner implements ImageToolRunner {
             String platform = platforms.get(i);
             String platformImageName = ImagePlatformUtils.platformSpecificImageName(imageName, platform);
 
-            outputOptions.info("Building image for platform %s (%d/%d)...".formatted(
+            console.info("Building image for platform %s (%d/%d)...".formatted(
                     platform, i + 1, platforms.size()));
-            outputOptions.info("Image name: %s".formatted(platformImageName));
-            outputOptions.info("====================================");
+            console.info("Image name: %s".formatted(platformImageName));
+            console.info("====================================");
 
             try {
                 // Build per-platform image with single platform and publishImage enabled
@@ -119,17 +119,17 @@ public class BuildpacksRunner implements ImageToolRunner {
 
                 builtImages.add(new MultiArchImagePublisher.PlatformImage(platformImageName, platform));
 
-                outputOptions.newLine();
-                outputOptions.info("====================================");
-                outputOptions.info("Successfully built and pushed image for platform %s".formatted(platform));
-                outputOptions.newLine();
+                console.newLine();
+                console.info("====================================");
+                console.info("Successfully built and pushed image for platform %s".formatted(platform));
+                console.newLine();
             } catch (Exception ex) {
-                outputOptions.newLine();
-                outputOptions.info("Failed to build image for platform %s".formatted(platform));
+                console.newLine();
+                console.info("Failed to build image for platform %s".formatted(platform));
                 if (!builtImages.isEmpty()) {
-                    outputOptions.info("The following platform images were already built and pushed:");
+                    console.info("The following platform images were already built and pushed:");
                     for (MultiArchImagePublisher.PlatformImage built : builtImages) {
-                        outputOptions.info("  - %s (%s)".formatted(built.imageRef(), built.platformString()));
+                        console.info("  - %s (%s)".formatted(built.imageRef(), built.platformString()));
                     }
                 }
                 throw new CliException("Multi-arch build failed for platform '%s'".formatted(platform), ex);
@@ -137,26 +137,26 @@ public class BuildpacksRunner implements ImageToolRunner {
         }
 
         // Create and push the multi-arch manifest index
-        outputOptions.info("All platform images built successfully. Creating manifest index...");
-        outputOptions.newLine();
+        console.info("All platform images built successfully. Creating manifest index...");
+        console.newLine();
 
         try {
             Registry registry = ArtifactRegistry.create();
-            var publisher = new MultiArchImagePublisher(registry, outputOptions);
+            var publisher = new MultiArchImagePublisher(registry, console);
             publisher.publish(imageName, builtImages);
         } catch (Exception ex) {
-            outputOptions.info("Failed to create multi-arch manifest index");
-            outputOptions.info("The following platform images were built and pushed:");
+            console.info("Failed to create multi-arch manifest index");
+            console.info("The following platform images were built and pushed:");
             for (MultiArchImagePublisher.PlatformImage built : builtImages) {
-                outputOptions.info("  - %s (%s)".formatted(built.imageRef(), built.platformString()));
+                console.info("  - %s (%s)".formatted(built.imageRef(), built.platformString()));
             }
             throw new CliException("Failed to create multi-arch manifest index for '%s'".formatted(imageName), ex);
         }
 
-        outputOptions.newLine();
-        outputOptions.info("Multi-arch build complete!");
-        outputOptions.info("Platforms: %s".formatted(String.join(", ", platforms)));
-        outputOptions.info("Image: %s".formatted(imageName));
+        console.newLine();
+        console.info("Multi-arch build complete!");
+        console.info("Platforms: %s".formatted(String.join(", ", platforms)));
+        console.info("Image: %s".formatted(imageName));
     }
 
 }

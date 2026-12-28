@@ -1,0 +1,45 @@
+= ARCONIA REWRITE RUN
+
+== NAME
+
+arconia rewrite run -- Run an OpenRewrite recipe to migrate or refactor your Java application.
+
+== SYNOPSIS
+
+[source]
+----
+arconia rewrite run [-h] [--dry-run] --recipe-name=<recipe-name> [--recipe-library=<recipe-library>] [--recipe-version=<recipe-version>] [--verbose] [--debug] [<param>]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--dry-run*::
+Show what would change without modifying the project
+
+*--recipe-name*=<recipe-name>::
+Name of the OpenRewrite recipe to run (e.g. 'io.arconia.rewrite.spring.ai.UpgradeSpringAi_1_0')
+
+*--recipe-library*=<recipe-library>::
+Maven coordinates of the library containing the OpenRewrite recipe to run (e.g. 'io.arconia.migrations:rewrite-arconia').
+If not set, the OpenRewrite OSS and Arconia recipe libraries are used
+
+*--recipe-version*=<recipe-version>::
+Version of the library containing the OpenRewrite recipe to run (e.g. '4.2.0').
+If not set, the latest available version is used
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+
+== ARGUMENTS
+
+*<param>*::
+Additional parameters passed as they are to the underlying tool. Put them after '--' (e.g. '-- --info')
+

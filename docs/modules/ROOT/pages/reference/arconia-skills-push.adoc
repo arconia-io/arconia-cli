@@ -1,0 +1,57 @@
+= ARCONIA SKILLS PUSH
+
+== NAME
+
+arconia skills push -- Push agent skill(s) as OCI artifact(s).
+
+== SYNOPSIS
+
+[source]
+----
+arconia skills push [-h] --ref=<ref> --path=<path> --tag=<tag> [--additional-tag=<additional-tag>] [--annotation=<annotation>] [--all] [--output-report] [--registry-insecure] [--registry-skip-tls-verify] [--verbose] [--debug]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--ref*=<ref>::
+The OCI artifact reference. For a single skill, the full reference (e.g. ghcr.io/org/skills/my-skill).
+With --all, the base reference (e.g. ghcr.io/org/skills)
+
+*--path*=<path>::
+The path to the skill directory (must contain SKILL.md) or, with --all,
+the parent directory containing the skill directories
+
+*--tag*=<tag>::
+The semver version tag (e.g. 1.0.0). Use --additional-tag for other tags like 'latest'
+
+*--additional-tag*=<additional-tag>::
+Additional tag to apply to the same artifact (e.g. latest). Repeat the option or separate values with commas
+
+*--annotation*=<annotation>::
+Additional annotation in key=value format (e.g. --annotation org.opencontainers.image.vendor=arconia). Repeat the option for more annotations
+
+*--all*::
+Discover and push all skills found as direct subdirectories of --path
+
+*--output-report*=<output-report>::
+Write a publish report file. Uses 'publish-skills-report.json' when given without a value (use --output-report=<path> for a custom path)
+
+=== Registry options
+
+*--registry-insecure*::
+Call the OCI registry over HTTP instead of HTTPS
+
+*--registry-skip-tls-verify*::
+Allow TLS connections without validating certificates
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+

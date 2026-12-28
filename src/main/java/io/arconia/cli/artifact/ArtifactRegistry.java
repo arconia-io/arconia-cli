@@ -2,7 +2,6 @@ package io.arconia.cli.artifact;
 
 import land.oras.Registry;
 
-import io.arconia.cli.commands.options.RegistryOptions;
 import land.oras.policy.ContainersPolicy;
 
 /**
@@ -20,13 +19,13 @@ public final class ArtifactRegistry {
     }
 
     /**
-     * Creates an ORAS registry client with the given options.
+     * Creates an ORAS registry client with the given settings.
      */
-    public static Registry create(RegistryOptions options) {
+    public static Registry create(RegistrySettings settings) {
         return Registry.builder().defaults()
-                .withInsecure(options.registryInsecure())
+                .withInsecure(settings.registryInsecure())
                 .withPolicy(ContainersPolicy.newPolicy())
-                .withSkipTlsVerify(options.registrySkipTlsVerify())
+                .withSkipTlsVerify(settings.registrySkipTlsVerify())
                 .build();
     }
 

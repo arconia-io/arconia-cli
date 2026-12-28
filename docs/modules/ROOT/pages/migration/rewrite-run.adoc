@@ -78,9 +78,13 @@ The following options are available:
 |
 |Version of the recipe library to use. If not provided, the latest available version is resolved automatically. For example: `1.2.0`.
 
-|`--verbose` or `-v`
+|`--verbose`
 |`false`
-|Include verbose output.
+|Show what the CLI is doing and, when a command fails, the full error details.
+
+|`--debug`
+|`false`
+|Like `--verbose`, and also show diagnostic logs.
 
 |`--help` or `-h`
 |

@@ -1,8 +1,6 @@
 package io.arconia.cli.image;
 
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -19,12 +17,9 @@ import land.oras.Index;
 import land.oras.LocalPath;
 import land.oras.ManifestDescriptor;
 import land.oras.Registry;
-import picocli.CommandLine;
-import picocli.CommandLine.Command;
-import picocli.CommandLine.Mixin;
 
 import io.arconia.cli.OciIntegrationTests;
-import io.arconia.cli.commands.options.OutputOptions;
+import io.arconia.cli.testsupport.TestConsole;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -48,7 +43,7 @@ class MultiArchImagePublisherIT extends OciIntegrationTests {
                 .withInsecure(true)
                 .withSkipTlsVerify(true)
                 .build();
-        publisher = new MultiArchImagePublisher(registry, createOutputOptions());
+        publisher = new MultiArchImagePublisher(registry, new TestConsole());
     }
 
     @Test
@@ -121,24 +116,6 @@ class MultiArchImagePublisherIT extends OciIntegrationTests {
                 LocalPath.of(layerFile));
 
         return ref.toString();
-    }
-
-    private static OutputOptions createOutputOptions() {
-        TestCommand testCommand = new TestCommand();
-        new CommandLine(testCommand)
-                .setOut(new PrintWriter(new StringWriter()))
-                .setErr(new PrintWriter(new StringWriter()))
-                .parseArgs();
-        return testCommand.outputOptions;
-    }
-
-    @Command(name = "test")
-    private static class TestCommand implements Runnable {
-        @Mixin
-        OutputOptions outputOptions = new OutputOptions();
-
-        @Override
-        public void run() {}
     }
 
 }

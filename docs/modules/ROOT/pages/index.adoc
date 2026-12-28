@@ -26,24 +26,94 @@ You'll see a summary of the main commands and options available in the CLI.
 
 [source,shell]
 ----
-Usage: arconia [-hV] [COMMAND]
-Options:
-  -h, --help      Show this help message and exit.
-  -V, --version   Print version information and exit.
+Develop, build, and maintain Java applications with Arconia.
+Usage: arconia [-hv] [--verbose] [--debug] [COMMAND]
 
-Commands:
-  create           Create a new Java project from a template.
-  dev              Run a Spring Boot application in dev mode.
-  build            Build a Java application.
-  test             Run tests for a Java application.
-  image            Build and manage container images for Spring Boot applications.
-  update, upgrade  Update project dependencies and build tool versions.
-  rewrite          Discover and run OpenRewrite recipes to migrate or refactor a Java application.
-  template         Manage and publish project templates.
-  skills           Install and manage agent skills.
-  help             Display help information about the specified command.
-  version          Display version information about the Arconia CLI.
+Options:
+  -h, --help     Display this help and exit
+  -v, --version  Displays version information of the command
+
+Global options:
+      --verbose  Show what the CLI is doing and full error details
+      --debug    Like --verbose, plus diagnostic logs
+
+Development:
+    create    Create a new Java project from a template.
+    dev       Run a Spring Boot application in dev mode.
+    build     Build a Java application.
+    test      Run tests for a Java application.
+
+Container images:
+    image     Build and manage container images for Spring Boot applications.
+
+Maintenance:
+    update    Update project dependencies and build tool versions.
+    rewrite   Discover and run OpenRewrite recipes to migrate or refactor a Java
+              application.
+
+Templates and skills:
+    template  Manage and publish project templates.
+    skills    Manage and publish agent skills.
+
+Other:
+    help      Display help information about the Arconia CLI or one of its
+              commands.
+    version   Display version information about the Arconia CLI.
 ----
+
+Every command accepts `--help` (or `-h`) to show its usage and options. You can also run `arconia help <command>`, for example `arconia help image build buildpacks`.
+
+== Global Options
+
+The following options are available on every command, and can be placed before or after the command name:
+
+[cols="1,3"]
+|===
+|Option |Description
+
+|`--verbose`
+|Show what the CLI is doing (such as the build tool commands it runs) and, when a command fails, the full error details. Can also be enabled with the `ARCONIA_VERBOSE=true` environment variable.
+
+|`--debug`
+|Like `--verbose`, and also show diagnostic logs from the CLI and the libraries it uses. Can also be enabled with the `ARCONIA_DEBUG=true` environment variable.
+
+|`--help` or `-h`
+|Display help information for the command.
+|===
+
+The version of the CLI is shown by `arconia --version`, `arconia -v` or `arconia version`.
+
+== Output and Exit Codes
+
+The results of a command are written to the standard output. Errors, verbose details and diagnostic logs are written to the standard error, so that the output of a command can be safely piped to other tools or saved to a file. Colors are used only when writing to a terminal, and can be turned off by setting the https://no-color.org[`NO_COLOR`] environment variable.
+
+[cols="1,3"]
+|===
+|Exit code |Meaning
+
+|`0`
+|The command completed successfully.
+
+|`1`
+|The command failed. Run it again with `--verbose` to see more details.
+
+|`2`
+|The command was invoked incorrectly, for example with an unknown option or without a required one. The error is followed by a hint on how to get help.
+
+|`130`
+|The command was interrupted (e.g. with `Ctrl+C`).
+|===
+
+== Passing Parameters to the Build Tool
+
+The commands that delegate to Maven or Gradle (such as `build`, `dev`, `test`, `update` and `rewrite`) accept additional parameters for the build tool after the `--` separator:
+
+[source,shell]
+----
+arconia build --clean -- --info -DmyProperty=value
+----
+
+Everything before `--` is an option of the Arconia CLI. Everything after it is passed as-is to the build tool.
 
 == Commands
 
@@ -85,6 +155,10 @@ These commands use https://docs.openrewrite.org/[OpenRewrite] recipes to automat
 
 * **xref:skills/skills.adoc[arconia skills]** — Installs and manages AI agent skills, distributed as OCI artifacts.
 * **xref:skills/collection.adoc[arconia skills collection]** — Manages collections of agent skills distributed as OCI indexes.
+
+=== Reference
+
+* **xref:reference/arconia.adoc[Command Reference]** — The usage, options and arguments of every command, generated from the CLI itself.
 
 == Authors
 

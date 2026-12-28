@@ -1,0 +1,31 @@
+= ARCONIA HELP
+
+== NAME
+
+arconia help -- Display help information about the Arconia CLI or one of its commands.
+
+== SYNOPSIS
+
+[source]
+----
+arconia help [-h] [--verbose] [--debug] [<command>]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+
+== ARGUMENTS
+
+*<command>*::
+The command to show help for (e.g. 'build')
+

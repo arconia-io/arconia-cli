@@ -1,0 +1,43 @@
+= ARCONIA BUILD
+
+== NAME
+
+arconia build -- Build a Java application.
+
+== SYNOPSIS
+
+[source]
+----
+arconia build [-h] [--clean] [--skip-tests] [--native] [--offline] [--verbose] [--debug] [<param>]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--clean*::
+Perform a clean build
+
+*--skip-tests*::
+Skip tests
+
+*--native*::
+Perform a native build
+
+*--offline*::
+Perform the build offline
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+
+== ARGUMENTS
+
+*<param>*::
+Additional parameters passed as they are to the underlying tool. Put them after '--' (e.g. '-- --info')
+

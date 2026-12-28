@@ -1,0 +1,37 @@
+= ARCONIA SKILLS COLLECTION REMOVE
+
+== NAME
+
+arconia skills collection remove -- Remove a collection from the local Arconia CLI configuration.
+
+== SYNOPSIS
+
+[source]
+----
+arconia skills collection remove [-h] --name=<name> [--registry-insecure] [--registry-skip-tls-verify] [--verbose] [--debug]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--name*=<name>::
+The alias of the collection to remove
+
+=== Registry options
+
+*--registry-insecure*::
+Call the OCI registry over HTTP instead of HTTPS
+
+*--registry-skip-tls-verify*::
+Allow TLS connections without validating certificates
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+

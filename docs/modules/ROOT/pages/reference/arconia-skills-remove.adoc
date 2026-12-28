@@ -1,0 +1,35 @@
+= ARCONIA SKILLS REMOVE
+
+== NAME
+
+arconia skills remove -- Remove agent skills from the project.
+
+== SYNOPSIS
+
+[source]
+----
+arconia skills remove [-hy] --name=<name> [--path=<path>] [--verbose] [--debug]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--name*=<name>::
+The name of the agent skill to remove. Repeat the option or separate values with commas
+
+*-y*, *--yes*::
+Do not ask for confirmation before deleting files
+
+*--path*=<path>::
+The project root directory. Defaults to the current working directory
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+

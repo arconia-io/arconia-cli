@@ -1,0 +1,26 @@
+= ARCONIA VERSION
+
+== NAME
+
+arconia version -- Display version information about the Arconia CLI.
+
+== SYNOPSIS
+
+[source]
+----
+arconia version [-h] [--verbose] [--debug]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+

@@ -7,22 +7,17 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.ImportRuntimeHints;
 
 import io.arconia.cli.aot.ArconiaCliRuntimeHints;
-import picocli.CommandLine;
+import io.arconia.cli.command.ArconiaCliRunner;
 
 @SpringBootApplication
 @ImportRuntimeHints(ArconiaCliRuntimeHints.class)
 public class ArconiaCli implements CommandLineRunner, ExitCodeGenerator {
 
-    private final CommandLine commandLine;
     private int exitCode;
-
-    public ArconiaCli(CommandLine commandLine) {
-        this.commandLine = commandLine;
-    }
 
     @Override
     public void run(String... args) {
-        exitCode = commandLine.execute(args);
+        exitCode = ArconiaCliRunner.run(args);
     }
 
     @Override
@@ -31,7 +26,11 @@ public class ArconiaCli implements CommandLineRunner, ExitCodeGenerator {
     }
 
     public static void main(String[] args) {
-        System.exit(SpringApplication.exit(SpringApplication.run(ArconiaCli.class, args)));
+        var application = new SpringApplication(ArconiaCli.class);
+        // The arguments belong to the CLI commands. Without this, Spring Boot would also read them
+        // as configuration properties (e.g. '--debug' or '--name=demo').
+        application.setAddCommandLineProperties(false);
+        System.exit(SpringApplication.exit(application.run(args)));
     }
 
 }

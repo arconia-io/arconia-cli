@@ -1,0 +1,61 @@
+= ARCONIA SKILLS COLLECTION PUSH
+
+== NAME
+
+arconia skills collection push -- Build and push a skills collection as an OCI Index.
+
+== SYNOPSIS
+
+[source]
+----
+arconia skills collection push [-h] --ref=<ref> --name=<name> --tag=<tag> [--additional-tag=<additional-tag>] [--from-report] [--skill=<skill>] [--description=<description>] [--annotation=<annotation>] [--output-report] [--registry-insecure] [--registry-skip-tls-verify] [--verbose] [--debug]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--ref*=<ref>::
+The OCI artifact reference for the collection (e.g. ghcr.io/org/skills-collection)
+
+*--name*=<name>::
+The collection identifier (e.g. arconia-io)
+
+*--tag*=<tag>::
+The semver version tag for the collection (e.g. 1.0.0). Use --additional-tag for other tags like 'latest'
+
+*--additional-tag*=<additional-tag>::
+Additional tag to apply to the collection (e.g. latest). Repeat the option or separate values with commas
+
+*--from-report*=<from-report>::
+Include the skills listed in a publish report file (from 'arconia skills push --output-report'). Uses 'publish-skills-report.json' when given without a value (use --from-report=<path> for a custom path)
+
+*--skill*=<skill>::
+OCI reference of a skill to include (e.g. ghcr.io/org/skills/pull-request:1.0.0). Repeat the option or separate values with commas
+
+*--description*=<description>::
+A short description of the collection
+
+*--annotation*=<annotation>::
+Additional annotation in key=value format (e.g. --annotation org.opencontainers.image.vendor=arconia). Repeat the option for more annotations
+
+*--output-report*=<output-report>::
+Write a publish report file. Uses 'publish-skills-collection-report.json' when given without a value (use --output-report=<path> for a custom path)
+
+=== Registry options
+
+*--registry-insecure*::
+Call the OCI registry over HTTP instead of HTTPS
+
+*--registry-skip-tls-verify*::
+Allow TLS connections without validating certificates
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+

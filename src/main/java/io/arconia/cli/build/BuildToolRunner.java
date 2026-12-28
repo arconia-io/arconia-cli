@@ -8,7 +8,7 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.util.Assert;
 
-import io.arconia.cli.commands.options.OutputOptions;
+import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
 import io.arconia.cli.core.ProcessExecutionRequest;
 import io.arconia.cli.core.ProcessExecutor;
@@ -33,7 +33,7 @@ public interface BuildToolRunner {
                         .command(command)
                         .targetDirectory(getProjectPath().toFile())
                         .environmentVariables(environmentVariables)
-                        .outputOptions(getOutputOptions())
+                        .console(getConsole())
                         .build());
         if (exitCode != 0) {
             throw new CliException("Build process failed with exit code %d".formatted(exitCode));
@@ -67,28 +67,28 @@ public interface BuildToolRunner {
     default String getBuildToolMainCommand() {
         File wrapper = getBuildToolWrapper();
         if (wrapper != null && wrapper.isFile()) {
-            getOutputOptions().verbose("Wrapper: %s".formatted(wrapper.getAbsolutePath()));
+            getConsole().verbose("Wrapper: %s".formatted(wrapper.getAbsolutePath()));
             return wrapper.getAbsolutePath();
         }
 
         File executable = getBuildToolExecutable();
         if (executable != null && executable.isFile()) {
-            getOutputOptions().verbose("Executable: %s".formatted(executable.getAbsolutePath()));
+            getConsole().verbose("Executable: %s".formatted(executable.getAbsolutePath()));
             return executable.getAbsolutePath();
         }
 
         throw new CliException("Cannot find any wrapper or executable to run the detected build tool: %s".formatted(getBuildTool()));
     }
 
-    OutputOptions getOutputOptions();
+    CliConsole getConsole();
 
-    static BuildToolRunner create(OutputOptions outputOptions, List<String> additionalParameters) {
-        return create(IoUtils.getProjectPath(), outputOptions, additionalParameters);
+    static BuildToolRunner create(CliConsole console, List<String> additionalParameters) {
+        return create(IoUtils.getProjectPath(), console, additionalParameters);
     }
 
-    static BuildToolRunner create(Path projectPath, OutputOptions outputOptions, List<String> additionalParameters) {
+    static BuildToolRunner create(Path projectPath, CliConsole console, List<String> additionalParameters) {
         Assert.notNull(projectPath, "projectPath cannot be null");
-        Assert.notNull(outputOptions, "outputOptions cannot be null");
+        Assert.notNull(console, "console cannot be null");
         Assert.notNull(additionalParameters, "additionalParameters cannot be null");
 
         var buildTool = BuildTool.detectFromProjectPath(projectPath);
@@ -97,12 +97,12 @@ public interface BuildToolRunner {
             throw new CliException("Cannot detect the build tool used for the project at %s".formatted(projectPath));
         }
 
-        outputOptions.verbose("Project: %s".formatted(projectPath));
-        outputOptions.verbose("Build tool: %s".formatted(buildTool));
+        console.verbose("Project: %s".formatted(projectPath));
+        console.verbose("Build tool: %s".formatted(buildTool));
 
         return switch (buildTool) {
-            case GRADLE, GRADLE_KOTLIN -> new GradleRunner(outputOptions, additionalParameters, projectPath, buildTool);
-            case MAVEN -> new MavenRunner(outputOptions, additionalParameters, projectPath);
+            case GRADLE, GRADLE_KOTLIN -> new GradleRunner(console, additionalParameters, projectPath, buildTool);
+            case MAVEN -> new MavenRunner(console, additionalParameters, projectPath);
         };
     }
 

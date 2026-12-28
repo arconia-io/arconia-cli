@@ -17,7 +17,7 @@ public final class ProcessExecutor {
     public static int execute(ProcessExecutionRequest processExecutionRequest) {
         Assert.notNull(processExecutionRequest, "processExecutionRequest cannot be null");
 
-        processExecutionRequest.outputOptions().verbose(
+        processExecutionRequest.console().verbose(
             "Executing: %s".formatted(String.join(" ", processExecutionRequest.command())),
             "Path: %s".formatted(processExecutionRequest.targetDirectory()));
 

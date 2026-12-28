@@ -1,0 +1,31 @@
+= ARCONIA REWRITE
+
+== NAME
+
+arconia rewrite -- Discover and run OpenRewrite recipes to migrate or refactor a Java application.
+
+== SYNOPSIS
+
+[source]
+----
+arconia rewrite [-h] [--verbose] [--debug] [COMMAND]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+
+== COMMANDS
+
+* xref:reference/arconia-rewrite-run.adoc[*run*] - Run an OpenRewrite recipe to migrate or refactor your Java application.
+* xref:reference/arconia-rewrite-discover.adoc[*discover*] - Discover available OpenRewrite recipes.
+

@@ -1,18 +1,13 @@
 package io.arconia.cli.core;
 
 import java.io.File;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import picocli.CommandLine;
-import picocli.CommandLine.Model.CommandSpec;
-
-import io.arconia.cli.commands.options.OutputOptions;
+import io.arconia.cli.testsupport.TestConsole;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -26,22 +21,10 @@ class ProcessExecutorTests {
     @TempDir
     File tempDir;
 
-    private OutputOptions createOutputOptions() {
-        var outputOptions = new OutputOptions();
-        var spec = CommandSpec.create()
-            .name("test-cmd")
-            .addMixin("outputOptions", CommandSpec.forAnnotatedObject(outputOptions));
-        var cmd = new CommandLine(spec);
-        cmd.setOut(new PrintWriter(new StringWriter()));
-        cmd.setErr(new PrintWriter(new StringWriter()));
-        cmd.parseArgs();
-        return outputOptions;
-    }
-
     private ProcessExecutionRequest.Builder requestBuilder() {
         return ProcessExecutionRequest.builder()
             .targetDirectory(tempDir)
-            .outputOptions(createOutputOptions());
+            .console(new TestConsole());
     }
 
     @Test

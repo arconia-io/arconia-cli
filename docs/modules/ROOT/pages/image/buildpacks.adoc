@@ -74,7 +74,7 @@ The following options are available:
 |===
 |Option |Default |Description
 
-|`--image-name`
+|`--image-name` or `-t`
 |
 |Name (and optionally tag) for the image to build. For example: `ghcr.io/arconia-io/configuration-service:1.0.0`.
 
@@ -96,7 +96,7 @@ The following options are available:
 
 |`--image-platform`
 |
-|Platform(s) for the image to build (e.g., `linux/amd64`, `linux/arm64`). When a single platform is specified, it is passed to the build tool. When multiple platforms are specified, a separate image is built for each platform, and a multi-arch OCI image index (manifest list) is assembled and pushed to the registry. Requires `--publish-image` when using multiple platforms.
+|Platform(s) for the image to build (e.g., `linux/amd64`, `linux/arm64`). When a single platform is specified, it is passed to the build tool. When multiple platforms are specified, a separate image is built for each platform, and a multi-arch OCI image index (manifest list) is assembled and pushed to the registry. Requires `--publish-image` when using multiple platforms. Repeat the option or separate values with commas.
 
 |`--clean`
 |`false`
@@ -106,9 +106,13 @@ The following options are available:
 |`false`
 |Skip tests during the application build.
 
-|`--verbose` or `-v`
+|`--verbose`
 |`false`
-|Include verbose output.
+|Show what the CLI is doing and, when a command fails, the full error details.
+
+|`--debug`
+|`false`
+|Like `--verbose`, and also show diagnostic logs.
 
 |`--help` or `-h`
 |

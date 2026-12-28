@@ -2,7 +2,9 @@ package io.arconia.cli.utils;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -423,41 +425,136 @@ class IoUtilsTests {
         assertThat(Files.isSymbolicLink(link)).isTrue();
     }
 
-    // --- deleteSymlinkOrDirectory ---
-
     @Test
-    void deleteSymlinkOrDirectoryThrowsWhenPathIsNull() {
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> IoUtils.deleteSymlinkOrDirectory(null));
+    void createSkillSymlinkRefusesToReplaceExistingDirectory() throws IOException {
+        Path target = Files.createDirectory(tempDir.resolve("target"));
+        Path existing = Files.createDirectory(tempDir.resolve("existing"));
+        Files.writeString(existing.resolve("notes.md"), "my own content");
+
+        assertThatThrownBy(() -> IoUtils.createSkillSymlink(existing, target))
+                .isInstanceOf(FileAlreadyExistsException.class);
+
+        assertThat(existing.resolve("notes.md")).hasContent("my own content");
+        assertThat(Files.isSymbolicLink(existing)).isFalse();
     }
 
     @Test
-    void deleteSymlinkOrDirectoryIsNoOpWhenPathDoesNotExist() throws IOException {
-        Path nonExistent = tempDir.resolve("does-not-exist");
-        IoUtils.deleteSymlinkOrDirectory(nonExistent);
+    void createSkillSymlinkRefusesToReplaceExistingFile() throws IOException {
+        Path target = Files.createDirectory(tempDir.resolve("target"));
+        Path existing = Files.writeString(tempDir.resolve("existing"), "my own content");
+
+        assertThatThrownBy(() -> IoUtils.createSkillSymlink(existing, target))
+                .isInstanceOf(FileAlreadyExistsException.class);
+
+        assertThat(existing).hasContent("my own content");
+    }
+
+    // --- deleteSkillLink ---
+
+    @Test
+    void deleteSkillLinkThrowsWhenPathIsNull() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> IoUtils.deleteSkillLink(null, "my-skill"));
+    }
+
+    @Test
+    void deleteSkillLinkIsNoOpWhenPathDoesNotExist() throws IOException {
+        Path nonExistent = tempDir.resolve("my-skill");
+        IoUtils.deleteSkillLink(nonExistent, "my-skill");
         assertThat(nonExistent).doesNotExist();
     }
 
     @Test
-    void deleteSymlinkOrDirectoryDeletesSymlink() throws IOException {
+    void deleteSkillLinkDeletesSymlinkAndKeepsItsTarget() throws IOException {
         Path target = Files.createDirectory(tempDir.resolve("target"));
-        Path link = tempDir.resolve("link");
+        Files.writeString(target.resolve("SKILL.md"), "# Skill");
+        Path link = Files.createDirectories(tempDir.resolve(".claude/skills")).resolve("my-skill");
         Files.createSymbolicLink(link, target);
 
-        IoUtils.deleteSymlinkOrDirectory(link);
+        IoUtils.deleteSkillLink(link, "my-skill");
 
-        assertThat(Files.exists(link, java.nio.file.LinkOption.NOFOLLOW_LINKS)).isFalse();
-        assertThat(target).exists();
+        assertThat(Files.exists(link, LinkOption.NOFOLLOW_LINKS)).isFalse();
+        assertThat(target.resolve("SKILL.md")).exists();
     }
 
     @Test
-    void deleteSymlinkOrDirectoryDeletesDirectoryRecursively() throws IOException {
-        Path dir = Files.createDirectory(tempDir.resolve("dir"));
-        Files.writeString(dir.resolve("file.txt"), "content");
+    void deleteSkillLinkDeletesCopiedSkillDirectory() throws IOException {
+        Path copy = Files.createDirectories(tempDir.resolve(".claude/skills/my-skill"));
+        Files.writeString(copy.resolve("SKILL.md"), "# Skill");
+        Files.writeString(Files.createDirectory(copy.resolve("scripts")).resolve("run.sh"), "echo");
 
-        IoUtils.deleteSymlinkOrDirectory(dir);
+        IoUtils.deleteSkillLink(copy, "my-skill");
 
-        assertThat(dir).doesNotExist();
+        assertThat(copy).doesNotExist();
+        assertThat(copy.getParent()).exists();
+    }
+
+    @Test
+    void deleteSkillLinkRefusesDirectoryThatIsNotASkill() throws IOException {
+        Path directory = Files.createDirectory(tempDir.resolve("my-skill"));
+        Files.writeString(directory.resolve("App.java"), "class App {}");
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> IoUtils.deleteSkillLink(directory, "my-skill"))
+                .withMessageContaining("neither a symbolic link nor a skill directory");
+
+        assertThat(directory.resolve("App.java")).exists();
+    }
+
+    @Test
+    void deleteSkillLinkRefusesPathNotNamedAfterTheSkill() throws IOException {
+        Path directory = Files.createDirectory(tempDir.resolve("src"));
+        Files.writeString(directory.resolve("SKILL.md"), "# Looks like a skill");
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> IoUtils.deleteSkillLink(directory, "my-skill"))
+                .withMessageContaining("not named after the skill");
+
+        assertThat(directory.resolve("SKILL.md")).exists();
+    }
+
+    @Test
+    void deleteSkillLinkRefusesRegularFile() throws IOException {
+        Path file = Files.writeString(tempDir.resolve("my-skill"), "content");
+
+        assertThatIllegalArgumentException().isThrownBy(() -> IoUtils.deleteSkillLink(file, "my-skill"));
+
+        assertThat(file).exists();
+    }
+
+    // --- requireSimpleName ---
+
+    @Test
+    void requireSimpleNameAcceptsLettersDigitsDotsUnderscoresAndHyphens() {
+        assertThat(IoUtils.requireSimpleName("arconia-templates", "catalog name")).isEqualTo("arconia-templates");
+        assertThat(IoUtils.requireSimpleName("My_Collection.v2", "collection name")).isEqualTo("My_Collection.v2");
+    }
+
+    @Test
+    void requireSimpleNameRejectsNamesThatAreNotSimpleFileNames() {
+        for (String name : List.of("../../tmp/x", "a/b", "a\\b", "..", ".hidden", "-flag", "with space", "")) {
+            assertThatIllegalArgumentException()
+                    .as(name)
+                    .isThrownBy(() -> IoUtils.requireSimpleName(name, "collection name"))
+                    .withMessageContaining("Invalid collection name");
+        }
+    }
+
+    // --- resolveNamedFile ---
+
+    @Test
+    void resolveNamedFileResolvesInsideDirectory() {
+        assertThat(IoUtils.resolveNamedFile(tempDir, "demo", ".json")).isEqualTo(tempDir.toAbsolutePath().normalize().resolve("demo.json"));
+    }
+
+    @Test
+    void resolveNamedFileRefusesNamesEscapingTheDirectory() {
+        for (String name : List.of("../x", "../../tmp/x", "a/b", "sub/../../x")) {
+            assertThatIllegalArgumentException()
+                    .as(name)
+                    .isThrownBy(() -> IoUtils.resolveNamedFile(tempDir, name, ".json"))
+                    .withMessageContaining("path separators");
+        }
     }
 
     // --- deriveSkillsBasePath ---

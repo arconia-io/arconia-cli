@@ -1,0 +1,34 @@
+= ARCONIA UPDATE GRADLE
+
+== NAME
+
+arconia update gradle -- Update a Java project to the latest Gradle version.
+
+== SYNOPSIS
+
+[source]
+----
+arconia update gradle [-h] [--dry-run] [--verbose] [--debug] [<param>]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--dry-run*::
+Show what would change without modifying the project
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+
+== ARGUMENTS
+
+*<param>*::
+Additional parameters passed as they are to the underlying tool. Put them after '--' (e.g. '-- --info')
+

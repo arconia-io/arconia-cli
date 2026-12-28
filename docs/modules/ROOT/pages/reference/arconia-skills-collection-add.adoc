@@ -1,0 +1,40 @@
+= ARCONIA SKILLS COLLECTION ADD
+
+== NAME
+
+arconia skills collection add -- Register a collection and fetch its contents into the local cache.
+
+== SYNOPSIS
+
+[source]
+----
+arconia skills collection add [-h] --name=<name> --ref=<ref> [--registry-insecure] [--registry-skip-tls-verify] [--verbose] [--debug]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--name*=<name>::
+A short alias for the collection (e.g. arconia)
+
+*--ref*=<ref>::
+The OCI artifact reference for the collection (e.g. ghcr.io/org/skills-collection:latest)
+
+=== Registry options
+
+*--registry-insecure*::
+Call the OCI registry over HTTP instead of HTTPS
+
+*--registry-skip-tls-verify*::
+Allow TLS connections without validating certificates
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+

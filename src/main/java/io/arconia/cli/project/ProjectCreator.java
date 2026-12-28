@@ -11,7 +11,7 @@ import land.oras.Index;
 import land.oras.Registry;
 
 import io.arconia.cli.artifact.ArtifactDownloader;
-import io.arconia.cli.commands.options.OutputOptions;
+import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
 import io.arconia.cli.openrewrite.OpenRewriteRunner;
 import io.arconia.cli.openrewrite.RewriteArguments;
@@ -28,14 +28,14 @@ import io.arconia.cli.utils.IoUtils;
 public final class ProjectCreator {
 
     private final Registry registry;
-    private final OutputOptions outputOptions;
+    private final CliConsole console;
 
-    public ProjectCreator(Registry registry, OutputOptions outputOptions) {
+    public ProjectCreator(Registry registry, CliConsole console) {
         Assert.notNull(registry, "registry cannot be null");
-        Assert.notNull(outputOptions, "outputOptions cannot be null");
+        Assert.notNull(console, "console cannot be null");
 
         this.registry = registry;
-        this.outputOptions = outputOptions;
+        this.console = console;
     }
 
     /**
@@ -48,18 +48,18 @@ public final class ProjectCreator {
 
         String templateRef = resolveTemplateRef(templateName);
 
-        outputOptions.newLine();
-        outputOptions.info("Creating project '%s' from template '%s'...".formatted(arguments.name(), templateName));
+        console.newLine();
+        console.info("Creating project '%s' from template '%s'...".formatted(arguments.name(), templateName));
 
         ArtifactDownloader artifactDownloader = new ArtifactDownloader(registry);
         Path projectDirectory = artifactDownloader.download(arguments.name(), templateRef, targetParentDirectory);
 
-        outputOptions.info("Project '%s' created successfully".formatted(arguments.name()));
+        console.info("Project '%s' created successfully".formatted(arguments.name()));
 
         String templatePackageName = ProjectConfigParser.parseFromDirectory(projectDirectory).packageName();
 
-        outputOptions.newLine();
-        outputOptions.info("Applying template customization...");
+        console.newLine();
+        console.info("Applying template customization...");
 
         Path recipeTemplate = null;
         try {
@@ -73,7 +73,7 @@ public final class ProjectCreator {
                     .replace("${{packageName}}", arguments.packageName());
             Files.writeString(recipeTemplate, content);
 
-            OpenRewriteRunner openRewriteRunner = new OpenRewriteRunner(projectDirectory, outputOptions, List.of());
+            OpenRewriteRunner openRewriteRunner = new OpenRewriteRunner(projectDirectory, console, List.of());
             openRewriteRunner.rewriteRun(RewriteArguments.builder()
                     .rewriteRecipeName("io.arconia.rewrite.CustomizeProjectTemplate")
                     .rewriteConfigFile(recipeTemplate)
@@ -90,20 +90,20 @@ public final class ProjectCreator {
         String oldPackageFolderMain = "src/main/java/%s".formatted(packageRoot);
         String oldPackageFolderTest = "src/test/java/%s".formatted(packageRoot);
 
-        outputOptions.verbose("Removing intermediate files...");
-        outputOptions.verbose("  - Empty directories under '%s'".formatted(oldPackageFolderMain));
-        outputOptions.verbose("  - Empty directories under '%s'".formatted(oldPackageFolderTest));
-        outputOptions.verbose("  - Template configuration file '%s'".formatted(ProjectConfigParser.CONFIG_FILE_NAME));
+        console.verbose("Removing intermediate files...");
+        console.verbose("  - Empty directories under '%s'".formatted(oldPackageFolderMain));
+        console.verbose("  - Empty directories under '%s'".formatted(oldPackageFolderTest));
+        console.verbose("  - Template configuration file '%s'".formatted(ProjectConfigParser.CONFIG_FILE_NAME));
 
         IoUtils.deleteEmptyDirectoriesRecursively(projectDirectory.resolve(oldPackageFolderMain));
         IoUtils.deleteEmptyDirectoriesRecursively(projectDirectory.resolve(oldPackageFolderTest));
         Files.deleteIfExists(projectDirectory.resolve(ProjectConfigParser.CONFIG_FILE_NAME));
 
-        outputOptions.info("Template customization applied successfully");
-        outputOptions.newLine();
+        console.info("Template customization applied successfully");
+        console.newLine();
 
-        outputOptions.info("Project '%s' is now ready".formatted(arguments.name()));
-        outputOptions.info("Path: %s".formatted(projectDirectory.toString()));
+        console.info("Project '%s' is now ready".formatted(arguments.name()));
+        console.info("Path: %s".formatted(projectDirectory.toString()));
     }
 
     private String resolveTemplateRef(String templateName) throws IOException {
@@ -111,7 +111,7 @@ public final class ProjectCreator {
             return templateName;
         }
 
-        ProjectCatalogService catalogService = new ProjectCatalogService(registry, outputOptions);
+        ProjectCatalogService catalogService = new ProjectCatalogService(registry, console);
         catalogService.ensureBuiltInCatalogRegistered();
 
         ProjectCatalogRegistry catalogRegistry = ProjectCatalogRegistry.load();
@@ -122,7 +122,7 @@ public final class ProjectCreator {
             }
             for (ProjectCatalogSummary summary : ProjectCatalogCache.toProjectSummaries(index)) {
                 if (templateName.equals(summary.name())) {
-                    outputOptions.info("Template '%s' resolved to '%s'".formatted(templateName, summary.ref()));
+                    console.info("Template '%s' resolved to '%s'".formatted(templateName, summary.ref()));
                     return summary.ref();
                 }
             }

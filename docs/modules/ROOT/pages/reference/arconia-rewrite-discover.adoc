@@ -1,0 +1,31 @@
+= ARCONIA REWRITE DISCOVER
+
+== NAME
+
+arconia rewrite discover -- Discover available OpenRewrite recipes.
+
+== SYNOPSIS
+
+[source]
+----
+arconia rewrite discover [-h] [--verbose] [--debug] [<param>]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+
+== ARGUMENTS
+
+*<param>*::
+Additional parameters passed as they are to the underlying tool. Put them after '--' (e.g. '-- --info')
+

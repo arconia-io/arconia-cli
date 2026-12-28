@@ -1,0 +1,40 @@
+= ARCONIA DEV
+
+== NAME
+
+arconia dev -- Run a Spring Boot application in dev mode.
+
+== SYNOPSIS
+
+[source]
+----
+arconia dev [-ht] [--clean] [--offline] [--verbose] [--debug] [<param>]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--clean*::
+Perform a clean build
+
+*--offline*::
+Perform the build offline
+
+*-t*, *--test*::
+Run from the test classpath
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+
+== ARGUMENTS
+
+*<param>*::
+Additional parameters passed as they are to the underlying tool. Put them after '--' (e.g. '-- --info')
+

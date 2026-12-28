@@ -1,0 +1,33 @@
+= ARCONIA TEMPLATE
+
+== NAME
+
+arconia template -- Manage and publish project templates.
+
+== SYNOPSIS
+
+[source]
+----
+arconia template [-h] [--verbose] [--debug] [COMMAND]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+
+== COMMANDS
+
+* xref:reference/arconia-template-init.adoc[*init*] - Initialize a project.yml configuration file to prepare a project for publishing as a template.
+* xref:reference/arconia-template-list.adoc[*list*] - List available project templates from the registered catalogs.
+* xref:reference/arconia-template-push.adoc[*push*] - Publish a project template as an OCI artifact.
+* xref:reference/arconia-template-catalog.adoc[*catalog*] - Manage catalogs of project templates.
+

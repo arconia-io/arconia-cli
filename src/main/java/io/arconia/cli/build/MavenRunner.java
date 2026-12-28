@@ -11,7 +11,7 @@ import org.springframework.util.Assert;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
-import io.arconia.cli.commands.options.OutputOptions;
+import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.openrewrite.RewriteArguments;
 import io.arconia.cli.openrewrite.UpdateArguments;
 import io.arconia.cli.utils.IoUtils;
@@ -27,16 +27,16 @@ public class MavenRunner implements BuildToolRunner {
     static final String ARCONIA_MIGRATIONS_GROUP_ID = "io.arconia.migrations";
     static final String LATEST_VERSION = "LATEST";
 
-    private final OutputOptions outputOptions;
+    private final CliConsole console;
     private final List<String> additionalParameters;
     private final Path projectPath;
 
-    public MavenRunner(OutputOptions outputOptions, List<String> additionalParameters, Path projectPath) {
-        Assert.notNull(outputOptions, "outputOptions cannot be null");
+    public MavenRunner(CliConsole console, List<String> additionalParameters, Path projectPath) {
+        Assert.notNull(console, "console cannot be null");
         Assert.notNull(additionalParameters, "additionalParameters cannot be null");
         Assert.notNull(projectPath, "projectPath cannot be null");
 
-        this.outputOptions = outputOptions;
+        this.console = console;
         this.additionalParameters = additionalParameters;
         this.projectPath = projectPath;
     }
@@ -101,8 +101,8 @@ public class MavenRunner implements BuildToolRunner {
     }
 
     @Override
-    public OutputOptions getOutputOptions() {
-        return outputOptions;
+    public CliConsole getConsole() {
+        return console;
     }
 
     @Override

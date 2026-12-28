@@ -1,0 +1,52 @@
+package io.arconia.cli.command.skills;
+
+import java.io.IOException;
+
+import org.aesh.command.CommandDefinition;
+import org.aesh.command.invocation.CommandInvocation;
+import org.aesh.command.option.CompletionFallback;
+import org.aesh.command.option.Mixin;
+import org.aesh.command.option.Option;
+
+import io.arconia.cli.artifact.ArtifactRegistry;
+import io.arconia.cli.command.BaseCommand;
+import io.arconia.cli.command.options.RegistryOptions;
+import io.arconia.cli.core.CliConsole;
+import io.arconia.cli.core.CliException;
+import io.arconia.cli.skills.SkillCollectionService;
+import io.arconia.cli.skills.SkillCollectionService.RegisteredCollection;
+
+/**
+ * Removes a collection of agent skills from the CLI configuration.
+ */
+@CommandDefinition(
+    name = "remove",
+    aliases = "rm",
+    description = "Remove a collection from the local Arconia CLI configuration.",
+    completeFallback = CompletionFallback.NONE,
+    generateHelp = true
+)
+public class SkillsCollectionRemoveCommand extends BaseCommand {
+
+    @Option(name = "name", required = true, description = "The alias of the collection to remove")
+    public String collectionName;
+
+    @Mixin
+    public RegistryOptions registryOptions;
+
+    @Override
+    protected void run(CliConsole console, CommandInvocation invocation) {
+        try {
+            var collectionService = new SkillCollectionService(ArtifactRegistry.create(registryOptions));
+            RegisteredCollection removed = collectionService.removeCollection(collectionName);
+            if (removed == null) {
+                throw new CliException("No collection named '%s' is registered.".formatted(collectionName));
+            }
+            console.info("Removed collection '%s' (%s).".formatted(removed.name(), removed.ref()));
+        }
+        catch (IOException ex) {
+            throw new CliException("Failed to remove collection: %s".formatted(ex.getMessage()), ex);
+        }
+    }
+
+}

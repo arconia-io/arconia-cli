@@ -19,7 +19,7 @@ import land.oras.Registry;
 
 import io.arconia.cli.artifact.ArtifactAnnotations;
 import io.arconia.cli.artifact.ArtifactMediaTypes;
-import io.arconia.cli.commands.options.OutputOptions;
+import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
 import io.arconia.cli.project.ProjectPushReport;
 import io.arconia.cli.project.catalog.oci.ProjectCatalogAnnotations;
@@ -32,14 +32,14 @@ import io.arconia.cli.utils.IoUtils;
  */
 public final class ProjectCatalogPublisher {
 
-    private final OutputOptions outputOptions;
+    private final CliConsole console;
     private final Registry registry;
 
-    public ProjectCatalogPublisher(Registry registry, OutputOptions outputOptions) {
+    public ProjectCatalogPublisher(Registry registry, CliConsole console) {
         Assert.notNull(registry, "registry cannot be null");
-        Assert.notNull(outputOptions, "outputOptions cannot be null");
+        Assert.notNull(console, "console cannot be null");
         this.registry = registry;
-        this.outputOptions = outputOptions;
+        this.console = console;
     }
 
     /**
@@ -48,16 +48,16 @@ public final class ProjectCatalogPublisher {
     public ProjectCatalogPushReport publish(ProjectCatalogPushArguments arguments) throws IOException {
         Assert.notNull(arguments, "arguments cannot be null");
 
-        outputOptions.info("Publishing catalog '%s'...".formatted(arguments.name()));
+        console.info("Publishing catalog '%s'...".formatted(arguments.name()));
         ContainerRef containerRef = ContainerRef.parse(arguments.ref()).withTag(arguments.tag());
 
         Index catalogIndex;
         if (StringUtils.hasText(arguments.fromReport())) {
             Path reportPath = Path.of(arguments.fromReport()).toAbsolutePath();
-            outputOptions.verbose("Loading template push report from: %s".formatted(reportPath));
+            console.verbose("Loading template push report from: %s".formatted(reportPath));
 
             ProjectPushReport report = ProjectPushReport.load(reportPath);
-            outputOptions.info("Loaded template push report with %d artifact(s).".formatted(report.artifacts().size()));
+            console.info("Loaded template push report with %d artifact(s).".formatted(report.artifacts().size()));
 
             List<ProjectCatalogEntry> entries = report.artifacts().stream()
                     .map(artifact -> ProjectCatalogEntry.builder()
@@ -73,7 +73,7 @@ public final class ProjectCatalogPublisher {
 
             catalogIndex = publishCatalog(arguments, entries, containerRef);
         } else if (!CollectionUtils.isEmpty(arguments.projects())) {
-            outputOptions.info("Resolving %d template reference(s) from registry...".formatted(arguments.projects().size()));
+            console.info("Resolving %d template reference(s) from registry...".formatted(arguments.projects().size()));
 
             List<ProjectCatalogEntry> entries = arguments.projects().parallelStream()
                     .map(this::buildProjectCatalogEntryFromRef)
@@ -84,10 +84,10 @@ public final class ProjectCatalogPublisher {
             throw new CliException("No templates specified for publishing in the catalog.");
         }
 
-        outputOptions.newLine();
-        outputOptions.info("Published catalog '%s'".formatted(arguments.name()));
-        outputOptions.info("OCI Artifact: %s".formatted(containerRef));
-        outputOptions.info("Digest: %s".formatted(catalogIndex.getDescriptor().getDigest()));
+        console.newLine();
+        console.info("Published catalog '%s'".formatted(arguments.name()));
+        console.info("OCI Artifact: %s".formatted(containerRef));
+        console.info("Digest: %s".formatted(catalogIndex.getDescriptor().getDigest()));
 
         ProjectCatalogPushReport report = ProjectCatalogPushReport.builder()
                 .artifact(ProjectCatalogPushReport.ArtifactEntry.builder()
@@ -102,7 +102,7 @@ public final class ProjectCatalogPublisher {
         if (StringUtils.hasText(arguments.reportFileName())) {
             Path reportPath = Path.of(arguments.reportFileName()).toAbsolutePath();
             report.save(reportPath);
-            outputOptions.info("Report: %s".formatted(reportPath));
+            console.info("Report: %s".formatted(reportPath));
         }
 
         return report;

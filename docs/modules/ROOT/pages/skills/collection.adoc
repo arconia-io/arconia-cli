@@ -136,7 +136,7 @@ Build and push a skills collection as an OCI Index.
 [source,shell]
 ----
 arconia skills collection push --ref ghcr.io/org/skills-collection --name arconia-io --tag 1.0.0 --skill ghcr.io/org/skills/my-skill:1.0.0
-arconia skills collection push --ref ghcr.io/org/skills-collection --name arconia-io --tag 1.0.0 --from-report publish-skills-report.json
+arconia skills collection push --ref ghcr.io/org/skills-collection --name arconia-io --tag 1.0.0 --from-report=publish-skills-report.json
 arconia skills collection push --ref ghcr.io/org/skills-collection --name arconia-io --tag 1.0.0 --skill ghcr.io/org/skills/my-skill:1.0.0 --output-report
 ----
 
@@ -164,7 +164,7 @@ arconia skills collection push --ref ghcr.io/org/skills-collection --name arconi
 
 |`--from-report`
 |
-|Path to a publish report file (from `skills push --output-report`).
+|Path to a publish report file (from `arconia skills push --output-report`). Uses `publish-skills-report.json` when specified without a value. Use `--from-report=<path>` for a different path.
 
 |`--skill`
 |
@@ -180,7 +180,7 @@ arconia skills collection push --ref ghcr.io/org/skills-collection --name arconi
 
 |`--output-report`
 |`publish-skills-collection-report.json`
-|Write a publish report file recording the published collection artifact including its immutable digest. Defaults to `publish-skills-collection-report.json` when specified without a path. The report can be used for downstream operations such as artifact signing (e.g. cosign) or SLSA provenance attestation.
+|Write a publish report file recording the published collection artifact including its immutable digest. Defaults to `publish-skills-collection-report.json` when specified without a value. Use `--output-report=<path>` for a different path. The report can be used for downstream operations such as artifact signing (e.g. cosign) or SLSA provenance attestation.
 
 |`--registry-insecure`
 |`false`

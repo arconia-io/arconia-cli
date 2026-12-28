@@ -1,0 +1,37 @@
+= ARCONIA TEMPLATE CATALOG UPDATE
+
+== NAME
+
+arconia template catalog update -- Update a registered template catalog or all registered catalogs.
+
+== SYNOPSIS
+
+[source]
+----
+arconia template catalog update [-h] [--name=<name>] [--registry-insecure] [--registry-skip-tls-verify] [--verbose] [--debug]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--name*=<name>::
+The name of the template catalog to update. If not set, all registered catalogs are updated
+
+=== Registry options
+
+*--registry-insecure*::
+Call the OCI registry over HTTP instead of HTTPS
+
+*--registry-skip-tls-verify*::
+Allow TLS connections without validating certificates
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+

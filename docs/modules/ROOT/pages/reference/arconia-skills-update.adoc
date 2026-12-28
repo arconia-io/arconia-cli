@@ -1,0 +1,43 @@
+= ARCONIA SKILLS UPDATE
+
+== NAME
+
+arconia skills update -- Update agent skills in the project.
+
+== SYNOPSIS
+
+[source]
+----
+arconia skills update [-h] [--name=<name> | --all] [--path=<path>] [--registry-insecure] [--registry-skip-tls-verify] [--verbose] [--debug]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--name*=<name>::
+The name of the agent skill to update. Repeat the option or separate values with commas. If not set, all skills are updated
+
+*--all*::
+Update all agent skills in the project
+
+*--path*=<path>::
+The project root directory. Defaults to the current working directory
+
+=== Registry options
+
+*--registry-insecure*::
+Call the OCI registry over HTTP instead of HTTPS
+
+*--registry-skip-tls-verify*::
+Allow TLS connections without validating certificates
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+

@@ -1,0 +1,56 @@
+= ARCONIA TEMPLATE INIT
+
+== NAME
+
+arconia template init -- Initialize a project.yml configuration file to prepare a project for publishing as a template.
+
+== SYNOPSIS
+
+[source]
+----
+arconia template init [-h] --name=<name> --description=<description> [--type=<type>] [--license=<license>] [--package-name=<package-name>] [--label=<label>] [--path=<path>] [--force] [--verbose] [--debug]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--name*=<name>::
+The template name
+
+*--description*=<description>::
+The template description
+
+*--type*=<type>::
+The template type (e.g. 'application', 'service')
++
+Default: `application`
+
+*--license*=<license>::
+The SPDX license identifier
++
+Default: `LicenseRef-Proprietary`
+
+*--package-name*=<package-name>::
+The default Java package name
++
+Default: `com.example`
+
+*--label*=<label>::
+Labels for the template. Repeat the option or separate values with commas (e.g. --label spring-boot,http)
+
+*--path*=<path>::
+The directory to create project.yml in. Defaults to the current working directory
+
+*--force*::
+Overwrite an existing project.yml file
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+

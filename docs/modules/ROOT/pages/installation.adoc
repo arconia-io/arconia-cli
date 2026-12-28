@@ -77,3 +77,35 @@ arconia version
 ----
 
 You should see the installed version printed in the terminal.
+
+== Shell Completion
+
+The Arconia CLI can complete commands, options and option values in Bash, Zsh, Fish and PowerShell.
+
+To install the completion script for your current shell, run:
+
+[source,shell]
+----
+arconia --aesh-completion-install
+----
+
+The command detects your shell, shows where the script will be written and asks for confirmation. Restart your shell afterwards.
+
+Alternatively, print the script for a specific shell and install it yourself:
+
+[source,shell]
+----
+# Bash
+arconia --aesh-completion bash > ~/.local/share/bash-completion/completions/arconia
+
+# Zsh (the directory must be listed in $fpath)
+arconia --aesh-completion zsh > ~/.zsh/completions/_arconia
+
+# Fish
+arconia --aesh-completion fish > ~/.config/fish/completions/arconia.fish
+
+# PowerShell (then load the script from your $PROFILE)
+arconia --aesh-completion pwsh > arconia_complete.ps1
+----
+
+NOTE: The `arconia` executable must be on your `PATH` for completion to work, since the shell calls it to compute the suggestions.

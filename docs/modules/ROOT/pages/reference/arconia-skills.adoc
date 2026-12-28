@@ -1,0 +1,36 @@
+= ARCONIA SKILLS
+
+== NAME
+
+arconia skills -- Manage and publish agent skills.
+
+== SYNOPSIS
+
+[source]
+----
+arconia skills [-h] [--verbose] [--debug] [COMMAND]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+
+== COMMANDS
+
+* xref:reference/arconia-skills-add.adoc[*add*] - Add agent skills to the project. Use --ref for direct OCI references, or --name to look up skills from a registered collection.
+* xref:reference/arconia-skills-install.adoc[*install*] - Install all agent skills declared in skills.json.
+* xref:reference/arconia-skills-list.adoc[*list*] - List installed agent skills.
+* xref:reference/arconia-skills-remove.adoc[*remove*] - Remove agent skills from the project.
+* xref:reference/arconia-skills-update.adoc[*update*] - Update agent skills in the project.
+* xref:reference/arconia-skills-push.adoc[*push*] - Push agent skill(s) as OCI artifact(s).
+* xref:reference/arconia-skills-collection.adoc[*collection*] - Manage agent skills collections.
+

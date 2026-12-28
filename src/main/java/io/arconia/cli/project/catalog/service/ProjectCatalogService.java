@@ -13,8 +13,8 @@ import land.oras.Registry;
 
 import io.arconia.cli.artifact.ArtifactAnnotations;
 import io.arconia.cli.artifact.VersionSelector;
-import io.arconia.cli.commands.options.CliTableFormatter;
-import io.arconia.cli.commands.options.OutputOptions;
+import io.arconia.cli.core.CliConsole;
+import io.arconia.cli.core.CliException;
 
 /**
  * Service for managing project catalogs.
@@ -28,13 +28,13 @@ public final class ProjectCatalogService {
     private static final List<String> PROJECT_TABLE_HEADERS = List.of("NAME", "DESCRIPTION", "TYPE", "LABELS");
 
     private final Registry registry;
-    private final OutputOptions outputOptions;
+    private final CliConsole console;
 
-    public ProjectCatalogService(Registry registry, OutputOptions outputOptions) throws IOException {
+    public ProjectCatalogService(Registry registry, CliConsole console) throws IOException {
         Assert.notNull(registry, "registry cannot be null");
-        Assert.notNull(outputOptions, "outputOptions cannot be null");
+        Assert.notNull(console, "console cannot be null");
         this.registry = registry;
-        this.outputOptions = outputOptions;
+        this.console = console;
     }
 
     /**
@@ -60,11 +60,11 @@ public final class ProjectCatalogService {
                 return;
             }
 
-            outputOptions.info("Registering built-in catalog '%s'...".formatted(BUILT_IN_CATALOG_NAME));
+            console.info("Registering built-in catalog '%s'...".formatted(BUILT_IN_CATALOG_NAME));
             addCatalog(BUILT_IN_CATALOG_NAME, BUILT_IN_CATALOG_REF);
         }
         catch (Exception e) {
-            outputOptions.verbose("Could not register built-in catalog: %s".formatted(e.getMessage()));
+            console.verbose("Could not register built-in catalog: %s".formatted(e.getMessage()));
         }
     }
 
@@ -75,10 +75,10 @@ public final class ProjectCatalogService {
         Assert.hasText(catalogName, "catalogName cannot be null or empty");
         Assert.hasText(catalogRef, "catalogRef cannot be null or empty");
 
-        outputOptions.info("Adding catalog '%s'...".formatted(catalogName));
+        console.info("Adding catalog '%s'...".formatted(catalogName));
         Index index = registry.getIndex(ContainerRef.parse(catalogRef));
         ProjectCatalogCache.save(catalogName, index);
-        outputOptions.verbose("Catalog '%s' saved to cache: %s".formatted(catalogName, ProjectCatalogCache.resolveCacheFileForCatalog(catalogName)));
+        console.verbose("Catalog '%s' saved to cache: %s".formatted(catalogName, ProjectCatalogCache.resolveCacheFileForCatalog(catalogName)));
         ProjectCatalogRegistry.addCatalog(ProjectCatalogRegistry.CatalogEntry.builder()
                         .name(catalogName)
                         .ref(catalogRef)
@@ -95,10 +95,10 @@ public final class ProjectCatalogService {
             }
         }
 
-        outputOptions.verbose("Catalog '%s' added to registry: %s.".formatted(catalogName, ProjectCatalogRegistry.registryPath()));
-        outputOptions.info("Catalog '%s' added.".formatted(catalogName));
-        outputOptions.info("OCI Artifact: %s".formatted(catalogRef));
-        outputOptions.info("Digest: %s".formatted(index.getDescriptor().getDigest()));
+        console.verbose("Catalog '%s' added to registry: %s.".formatted(catalogName, ProjectCatalogRegistry.registryPath()));
+        console.info("Catalog '%s' added.".formatted(catalogName));
+        console.info("OCI Artifact: %s".formatted(catalogRef));
+        console.info("Digest: %s".formatted(index.getDescriptor().getDigest()));
     }
 
     /**
@@ -110,8 +110,7 @@ public final class ProjectCatalogService {
 
         ProjectCatalogRegistry.CatalogEntry existing = ProjectCatalogRegistry.findCatalog(catalogName);
         if (existing == null) {
-            outputOptions.error("Catalog '%s' is not registered. Run 'arconia template catalog add' to register it first.".formatted(catalogName));
-            return;
+            throw new CliException("Catalog '%s' is not registered. Run 'arconia template catalog add' to register it first.".formatted(catalogName));
         }
 
         ContainerRef existingRef = ContainerRef.parse(existing.ref());
@@ -125,20 +124,20 @@ public final class ProjectCatalogService {
             newRef = existing.ref();
         }
 
-        outputOptions.info("Updating catalog '%s'...".formatted(catalogName));
+        console.info("Updating catalog '%s'...".formatted(catalogName));
         Index index = registry.getIndex(ContainerRef.parse(newRef));
         ProjectCatalogCache.save(catalogName, index);
-        outputOptions.verbose("Catalog '%s' saved to cache: %s".formatted(catalogName, ProjectCatalogCache.resolveCacheFileForCatalog(catalogName)));
+        console.verbose("Catalog '%s' saved to cache: %s".formatted(catalogName, ProjectCatalogCache.resolveCacheFileForCatalog(catalogName)));
         ProjectCatalogRegistry.addCatalog(ProjectCatalogRegistry.CatalogEntry.builder()
                 .name(catalogName)
                 .ref(newRef)
                 .digest(index.getDescriptor().getDigest())
                 .lastFetchedAt(Instant.now())
                 .build());
-        outputOptions.verbose("Catalog '%s' updated in registry: %s.".formatted(catalogName, ProjectCatalogRegistry.registryPath()));
-        outputOptions.info("Catalog '%s' updated.".formatted(catalogName));
-        outputOptions.info("OCI Artifact: %s".formatted(newRef));
-        outputOptions.info("Digest: %s".formatted(index.getDescriptor().getDigest()));
+        console.verbose("Catalog '%s' updated in registry: %s.".formatted(catalogName, ProjectCatalogRegistry.registryPath()));
+        console.info("Catalog '%s' updated.".formatted(catalogName));
+        console.info("OCI Artifact: %s".formatted(newRef));
+        console.info("Digest: %s".formatted(index.getDescriptor().getDigest()));
     }
 
     /**
@@ -146,7 +145,7 @@ public final class ProjectCatalogService {
      */
     public void removeCatalog(String catalogName) throws IOException {
         Assert.hasText(catalogName, "catalogName cannot be null or empty");
-        outputOptions.info("Removing catalog '%s'...".formatted(catalogName));
+        console.info("Removing catalog '%s'...".formatted(catalogName));
         ProjectCatalogCache.delete(catalogName);
         ProjectCatalogRegistry.removeCatalog(catalogName);
 
@@ -157,7 +156,7 @@ public final class ProjectCatalogService {
                     .build());
         }
 
-        outputOptions.info("Catalog '%s' removed.".formatted(catalogName));
+        console.info("Catalog '%s' removed.".formatted(catalogName));
     }
 
     /**
@@ -167,17 +166,15 @@ public final class ProjectCatalogService {
         Assert.hasText(catalogName, "catalogName cannot be null or empty");
 
         var catalog = ProjectCatalogRegistry.findCatalog(catalogName);
-        outputOptions.verbose("Catalog '%s' found in registry: %s".formatted(catalogName, catalog));
+        console.verbose("Catalog '%s' found in registry: %s".formatted(catalogName, catalog));
         if (catalog == null) {
-            outputOptions.error("Catalog '%s' is not registered. Run 'arconia template catalog add' to register it first.".formatted(catalogName));
-            return;
+            throw new CliException("Catalog '%s' is not registered. Run 'arconia template catalog add' to register it first.".formatted(catalogName));
         }
 
         var index = ProjectCatalogCache.load(catalogName);
-        outputOptions.verbose("Catalog '%s' cache loaded: %s".formatted(catalogName, index != null));
+        console.verbose("Catalog '%s' cache loaded: %s".formatted(catalogName, index != null));
         if (index == null) {
-            outputOptions.error("No cached data found for catalog '%s'. Run 'arconia template catalog add' to register it first.".formatted(catalogName));
-            return;
+            throw new CliException("No cached data found for catalog '%s'. Run 'arconia template catalog add' to register it first.".formatted(catalogName));
         }
 
         var catalogCard = ProjectCatalogCard.builder()
@@ -189,15 +186,15 @@ public final class ProjectCatalogService {
                 .summaries(ProjectCatalogCache.toProjectSummaries(index))
                 .build();
 
-        printCatalogHeader(outputOptions, catalogCard.header());
-        outputOptions.newLine();
-        outputOptions.table(CliTableFormatter.format(outputOptions.colorScheme(), PROJECT_TABLE_HEADERS, toProjectRows(catalogCard.summaries()), 3));
+        printCatalogHeader(console, catalogCard.header());
+        console.newLine();
+        console.table(PROJECT_TABLE_HEADERS, toProjectRows(catalogCard.summaries()), 3);
     }
 
-    private void printCatalogHeader(OutputOptions outputOptions, ProjectCatalogHeader header) {
-        outputOptions.info("📦 %s (%s)".formatted(header.name(), header.ref()));
+    private void printCatalogHeader(CliConsole console, ProjectCatalogHeader header) {
+        console.info("%s (%s)".formatted(header.name(), header.ref()));
         if (StringUtils.hasText(header.description())) {
-            outputOptions.info("   %s".formatted(header.description()));
+            console.info("   %s".formatted(header.description()));
         }
     }
 

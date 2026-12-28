@@ -6,23 +6,23 @@ import java.util.List;
 import org.springframework.util.Assert;
 
 import io.arconia.cli.build.BuildToolRunner;
-import io.arconia.cli.commands.options.OutputOptions;
+import io.arconia.cli.core.CliConsole;
 
 public class OpenRewriteRunner {
 
     private final BuildToolRunner buildToolRunner;
 
-    public OpenRewriteRunner(OutputOptions outputOptions, List<String> additionalParameters) {
-        Assert.notNull(outputOptions, "outputOptions cannot be null");
+    public OpenRewriteRunner(CliConsole console, List<String> additionalParameters) {
+        Assert.notNull(console, "console cannot be null");
         Assert.notNull(additionalParameters, "additionalParameters cannot be null");
-        this.buildToolRunner = BuildToolRunner.create(outputOptions, additionalParameters);
+        this.buildToolRunner = BuildToolRunner.create(console, additionalParameters);
     }
 
-    public OpenRewriteRunner(Path projectPath, OutputOptions outputOptions, List<String> additionalParameters) {
+    public OpenRewriteRunner(Path projectPath, CliConsole console, List<String> additionalParameters) {
         Assert.notNull(projectPath, "projectPath cannot be null");
-        Assert.notNull(outputOptions, "outputOptions cannot be null");
+        Assert.notNull(console, "console cannot be null");
         Assert.notNull(additionalParameters, "additionalParameters cannot be null");
-        this.buildToolRunner = BuildToolRunner.create(projectPath, outputOptions, additionalParameters);
+        this.buildToolRunner = BuildToolRunner.create(projectPath, console, additionalParameters);
     }
 
     public void update(UpdateArguments updateArguments) {

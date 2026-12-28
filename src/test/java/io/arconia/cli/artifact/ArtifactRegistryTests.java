@@ -3,10 +3,6 @@ package io.arconia.cli.artifact;
 import org.junit.jupiter.api.Test;
 
 import land.oras.Registry;
-import picocli.CommandLine;
-import picocli.CommandLine.Model.CommandSpec;
-
-import io.arconia.cli.commands.options.RegistryOptions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -26,9 +22,9 @@ class ArtifactRegistryTests {
 
     @Test
     void createRegistryWithDefaultOptions() {
-        var options = createRegistryOptions();
+        var settings = registrySettings(false, false);
 
-        Registry registry = ArtifactRegistry.create(options);
+        Registry registry = ArtifactRegistry.create(settings);
 
         assertThat(registry).isNotNull().isInstanceOf(Registry.class);
         assertThat(registry.isInsecure()).isFalse();
@@ -37,9 +33,9 @@ class ArtifactRegistryTests {
 
     @Test
     void createRegistryWithInsecure() {
-        var options = createRegistryOptions("--registry-insecure");
+        var settings = registrySettings(true, false);
 
-        Registry registry = ArtifactRegistry.create(options);
+        Registry registry = ArtifactRegistry.create(settings);
 
         assertThat(registry).isNotNull();
         assertThat(registry.isInsecure()).isTrue();
@@ -48,9 +44,9 @@ class ArtifactRegistryTests {
 
     @Test
     void createRegistryWithSkipTlsVerify() {
-        var options = createRegistryOptions("--registry-skip-tls-verify");
+        var settings = registrySettings(false, true);
 
-        Registry registry = ArtifactRegistry.create(options);
+        Registry registry = ArtifactRegistry.create(settings);
 
         assertThat(registry).isNotNull();
         assertThat(registry.isInsecure()).isFalse();
@@ -59,22 +55,27 @@ class ArtifactRegistryTests {
 
     @Test
     void createRegistryWithInsecureAndSkipTlsVerify() {
-        var options = createRegistryOptions("--registry-insecure", "--registry-skip-tls-verify");
+        var settings = registrySettings(true, true);
 
-        Registry registry = ArtifactRegistry.create(options);
+        Registry registry = ArtifactRegistry.create(settings);
 
         assertThat(registry).isNotNull();
         assertThat(registry.isInsecure()).isTrue();
         assertThat(registry.getScheme()).isEqualTo("http");
     }
 
-    private RegistryOptions createRegistryOptions(String... args) {
-        var options = new RegistryOptions();
-        var spec = CommandSpec.create()
-            .name("test-cmd")
-            .addMixin("registryOptions", CommandSpec.forAnnotatedObject(options));
-        new CommandLine(spec).parseArgs(args);
-        return options;
+    private static RegistrySettings registrySettings(boolean insecure, boolean skipTlsVerify) {
+        return new RegistrySettings() {
+            @Override
+            public boolean registryInsecure() {
+                return insecure;
+            }
+
+            @Override
+            public boolean registrySkipTlsVerify() {
+                return skipTlsVerify;
+            }
+        };
     }
 
 }

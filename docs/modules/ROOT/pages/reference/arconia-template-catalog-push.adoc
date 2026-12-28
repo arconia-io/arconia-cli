@@ -1,0 +1,62 @@
+= ARCONIA TEMPLATE CATALOG PUSH
+
+== NAME
+
+arconia template catalog push -- Publish a template catalog as an OCI artifact.
+
+== SYNOPSIS
+
+[source]
+----
+arconia template catalog push [-h] --ref=<ref> --name=<name> [--description=<description>] [--tag=<tag>] [--from-report] [--template=<template>] [--annotation=<annotation>] [--output-report] [--registry-insecure] [--registry-skip-tls-verify] [--verbose] [--debug]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--ref*=<ref>::
+The full OCI artifact reference for the template catalog (e.g. ghcr.io/arconia-io/arconia-templates/catalog)
+
+*--name*=<name>::
+The name of the catalog (e.g. arconia-templates)
+
+*--description*=<description>::
+A short description of the catalog
++
+Default: `A catalog of Java project templates published as OCI Artifacts and managed by the Arconia CLI.`
+
+*--tag*=<tag>::
+The version tag (e.g. 'latest', semantic version number, commit sha)
++
+Default: `latest`
+
+*--from-report*=<from-report>::
+Include the templates listed in a push report file (from 'arconia template push --output-report'). Uses 'template-push-report.json' when given without a value (use --from-report=<path> for a custom path)
+
+*--template*=<template>::
+OCI reference of a template to include (e.g. ghcr.io/arconia-io/arconia-templates/data). Repeat the option or separate values with commas
+
+*--annotation*=<annotation>::
+Additional annotation in key=value format (e.g. --annotation org.opencontainers.image.vendor=arconia). Repeat the option for more annotations
+
+*--output-report*=<output-report>::
+Write a push report file. Uses 'template-catalog-push-report.json' when given without a value (use --output-report=<path> for a custom path)
+
+=== Registry options
+
+*--registry-insecure*::
+Call the OCI registry over HTTP instead of HTTPS
+
+*--registry-skip-tls-verify*::
+Allow TLS connections without validating certificates
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+

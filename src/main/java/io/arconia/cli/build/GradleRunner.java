@@ -12,7 +12,7 @@ import org.springframework.util.Assert;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
-import io.arconia.cli.commands.options.OutputOptions;
+import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
 import io.arconia.cli.openrewrite.RewriteArguments;
 import io.arconia.cli.openrewrite.UpdateArguments;
@@ -25,18 +25,18 @@ public class GradleRunner implements BuildToolRunner {
 
     static final String OPEN_REWRITE_PLUGIN_VERSION = "7.39.0";
 
-    private final OutputOptions outputOptions;
+    private final CliConsole console;
     private final List<String> additionalParameters;
     private final Path projectPath;
     private final BuildTool buildTool;
 
-    public GradleRunner(OutputOptions outputOptions, List<String> additionalParameters, Path projectPath, BuildTool buildTool) {
-        Assert.notNull(outputOptions, "outputOptions cannot be null");
+    public GradleRunner(CliConsole console, List<String> additionalParameters, Path projectPath, BuildTool buildTool) {
+        Assert.notNull(console, "console cannot be null");
         Assert.notNull(additionalParameters, "additionalParameters cannot be null");
         Assert.notNull(projectPath, "projectPath cannot be null");
         Assert.notNull(buildTool, "buildTool cannot be null");
 
-        this.outputOptions = outputOptions;
+        this.console = console;
         this.additionalParameters = additionalParameters;
         this.projectPath = projectPath;
         this.buildTool = buildTool;
@@ -104,8 +104,8 @@ public class GradleRunner implements BuildToolRunner {
     }
 
     @Override
-    public OutputOptions getOutputOptions() {
-        return outputOptions;
+    public CliConsole getConsole() {
+        return console;
     }
 
     @Override

@@ -12,7 +12,7 @@ import land.oras.ManifestDescriptor;
 import land.oras.Platform;
 import land.oras.Registry;
 
-import io.arconia.cli.commands.options.OutputOptions;
+import io.arconia.cli.core.CliConsole;
 
 /**
  * Creates and pushes an OCI Image Index (manifest list) to an OCI-compliant registry
@@ -21,13 +21,13 @@ import io.arconia.cli.commands.options.OutputOptions;
 public final class MultiArchImagePublisher {
 
     private final Registry registry;
-    private final OutputOptions outputOptions;
+    private final CliConsole console;
 
-    public MultiArchImagePublisher(Registry registry, OutputOptions outputOptions) {
+    public MultiArchImagePublisher(Registry registry, CliConsole console) {
         Assert.notNull(registry, "registry cannot be null");
-        Assert.notNull(outputOptions, "outputOptions cannot be null");
+        Assert.notNull(console, "console cannot be null");
         this.registry = registry;
-        this.outputOptions = outputOptions;
+        this.console = console;
     }
 
     /**
@@ -37,12 +37,12 @@ public final class MultiArchImagePublisher {
         Assert.hasText(baseImageName, "baseImageName must not be null or empty");
         Assert.notEmpty(platformImages, "platformImages must not be null or empty");
 
-        outputOptions.info("Creating multi-arch manifest index for '%s'...".formatted(baseImageName));
+        console.info("Creating multi-arch manifest index for '%s'...".formatted(baseImageName));
 
         List<ManifestDescriptor> descriptors = new ArrayList<>();
 
         for (PlatformImage platformImage : platformImages) {
-            outputOptions.verbose("Fetching manifest for '%s' (%s)...".formatted(
+            console.verbose("Fetching manifest for '%s' (%s)...".formatted(
                     platformImage.imageRef(), platformImage.platformString()));
 
             ContainerRef containerRef = ContainerRef.parse(platformImage.imageRef());
@@ -55,7 +55,7 @@ public final class MultiArchImagePublisher {
 
             descriptors.add(descriptor);
 
-            outputOptions.verbose("  Digest: %s, Platform: %s/%s".formatted(
+            console.verbose("  Digest: %s, Platform: %s/%s".formatted(
                     manifest.getDescriptor().getDigest(),
                     platform.os(),
                     platform.architecture()));
@@ -65,8 +65,8 @@ public final class MultiArchImagePublisher {
         Index index = Index.fromManifests(descriptors);
         Index pushedIndex = registry.pushIndex(indexRef, index);
 
-        outputOptions.info("Pushed multi-arch manifest index: %s".formatted(baseImageName));
-        outputOptions.info("Digest: %s".formatted(pushedIndex.getDescriptor().getDigest()));
+        console.info("Pushed multi-arch manifest index: %s".formatted(baseImageName));
+        console.info("Digest: %s".formatted(pushedIndex.getDescriptor().getDigest()));
 
         return pushedIndex;
     }

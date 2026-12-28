@@ -1,8 +1,6 @@
 package io.arconia.cli.project;
 
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -14,12 +12,9 @@ import org.junit.jupiter.api.io.TempDir;
 import land.oras.ContainerRef;
 import land.oras.Manifest;
 import land.oras.Registry;
-import picocli.CommandLine;
-import picocli.CommandLine.Command;
-import picocli.CommandLine.Mixin;
 
 import io.arconia.cli.OciIntegrationTests;
-import io.arconia.cli.commands.options.OutputOptions;
+import io.arconia.cli.testsupport.TestConsole;
 import io.arconia.cli.project.oci.ProjectConfig;
 import io.arconia.cli.project.oci.ProjectConfigParser;
 
@@ -45,7 +40,7 @@ class ProjectPublisherIT extends OciIntegrationTests {
                 .withInsecure(true)
                 .withSkipTlsVerify(true)
                 .build();
-        publisher = new ProjectPublisher(registry, createOutputOptions());
+        publisher = new ProjectPublisher(registry, new TestConsole());
 
         Files.writeString(projectDir.resolve("README.md"), "# Test project");
         Files.writeString(projectDir.resolve(ProjectConfigParser.CONFIG_FILE_NAME), """
@@ -153,24 +148,6 @@ class ProjectPublisherIT extends OciIntegrationTests {
                 .annotations(Map.of())
                 .projectPath(projectDir)
                 .build();
-    }
-
-    private OutputOptions createOutputOptions() {
-        TestCommand testCommand = new TestCommand();
-        new CommandLine(testCommand)
-                .setOut(new PrintWriter(new StringWriter()))
-                .setErr(new PrintWriter(new StringWriter()))
-                .parseArgs();
-        return testCommand.outputOptions;
-    }
-
-    @Command(name = "test")
-    private static class TestCommand implements Runnable {
-        @Mixin
-        OutputOptions outputOptions = new OutputOptions();
-
-        @Override
-        public void run() {}
     }
 
 }

@@ -1,7 +1,5 @@
 package io.arconia.cli.project;
 
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.nio.file.Path;
 import java.util.Map;
 
@@ -9,11 +7,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import land.oras.Registry;
-import picocli.CommandLine;
-import picocli.CommandLine.Command;
-import picocli.CommandLine.Mixin;
 
-import io.arconia.cli.commands.options.OutputOptions;
+import io.arconia.cli.testsupport.TestConsole;
 import io.arconia.cli.project.oci.ProjectConfig;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -27,21 +22,21 @@ class ProjectPublisherTests {
 
     @BeforeEach
     void setUp() {
-        publisher = new ProjectPublisher(Registry.builder().build(), createOutputOptions());
+        publisher = new ProjectPublisher(Registry.builder().build(), new TestConsole());
     }
 
     @Test
     void whenRegistryIsNullThenThrow() {
-        assertThatThrownBy(() -> new ProjectPublisher(null, createOutputOptions()))
+        assertThatThrownBy(() -> new ProjectPublisher(null, new TestConsole()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("registry cannot be null");
     }
 
     @Test
-    void whenOutputOptionsIsNullThenThrow() {
+    void whenConsoleIsNullThenThrow() {
         assertThatThrownBy(() -> new ProjectPublisher(Registry.builder().build(), null))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("outputOptions cannot be null");
+                .hasMessageContaining("console cannot be null");
     }
 
     @Test
@@ -82,24 +77,6 @@ class ProjectPublisherTests {
         assertThatThrownBy(() -> publisher.publish((ProjectBatchPushArguments) null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("arguments cannot be null");
-    }
-
-    private static OutputOptions createOutputOptions() {
-        TestCommand testCommand = new TestCommand();
-        new CommandLine(testCommand)
-                .setOut(new PrintWriter(new StringWriter()))
-                .setErr(new PrintWriter(new StringWriter()))
-                .parseArgs();
-        return testCommand.outputOptions;
-    }
-
-    @Command(name = "test")
-    private static class TestCommand implements Runnable {
-        @Mixin
-        OutputOptions outputOptions = new OutputOptions();
-
-        @Override
-        public void run() {}
     }
 
 }

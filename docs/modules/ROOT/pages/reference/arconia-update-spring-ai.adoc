@@ -1,0 +1,37 @@
+= ARCONIA UPDATE SPRING-AI
+
+== NAME
+
+arconia update spring-ai -- Update a Java project to a new Spring AI version.
+
+== SYNOPSIS
+
+[source]
+----
+arconia update spring-ai [-h] [--to-version=<to-version>] [--dry-run] [--verbose] [--debug] [<param>]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--to-version*=<to-version>::
+Spring AI target version
+
+*--dry-run*::
+Show what would change without modifying the project
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+
+== ARGUMENTS
+
+*<param>*::
+Additional parameters passed as they are to the underlying tool. Put them after '--' (e.g. '-- --info')
+

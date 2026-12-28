@@ -1,0 +1,30 @@
+= ARCONIA IMAGE
+
+== NAME
+
+arconia image -- Build and manage container images for Spring Boot applications.
+
+== SYNOPSIS
+
+[source]
+----
+arconia image [-h] [--verbose] [--debug] [COMMAND]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+
+== COMMANDS
+
+* xref:reference/arconia-image-build.adoc[*build*] - Package a Spring Boot application as a container image.
+

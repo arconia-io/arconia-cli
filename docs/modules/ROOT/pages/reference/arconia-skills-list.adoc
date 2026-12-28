@@ -1,0 +1,29 @@
+= ARCONIA SKILLS LIST
+
+== NAME
+
+arconia skills list -- List installed agent skills.
+
+== SYNOPSIS
+
+[source]
+----
+arconia skills list [-h] [--path=<path>] [--verbose] [--debug]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--path*=<path>::
+The project root directory. Defaults to the current working directory
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+

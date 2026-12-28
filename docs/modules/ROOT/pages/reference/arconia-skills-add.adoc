@@ -1,0 +1,49 @@
+= ARCONIA SKILLS ADD
+
+== NAME
+
+arconia skills add -- Add agent skills to the project. Use --ref for direct OCI references, or --name to look up skills from a registered collection.
+
+== SYNOPSIS
+
+[source]
+----
+arconia skills add [-h] [--ref=<ref>] [--name=<name>] [--agent=<agent>] [--collection=<collection>] [--path=<path>] [--registry-insecure] [--registry-skip-tls-verify] [--verbose] [--debug]
+----
+
+== OPTIONS
+
+*-h*, *--help*::
+Display this help and exit
+
+*--ref*=<ref>::
+The OCI artifact reference for the agent skill (e.g. ghcr.io/org/repo/skill:1.0.0). Repeat the option or separate values with commas
+
+*--name*=<name>::
+The skill name to look up from a registered collection. Repeat the option or separate values with commas
+
+*--agent*=<agent>::
+Additional agent vendor to also install the skill for (e.g. claude, vibe, continue, bob). Repeat the option or separate values with commas
+
+*--collection*=<collection>::
+The registered collection alias to search. If not set, all registered collections are searched
+
+*--path*=<path>::
+The project root directory. Defaults to the current working directory
+
+=== Registry options
+
+*--registry-insecure*::
+Call the OCI registry over HTTP instead of HTTPS
+
+*--registry-skip-tls-verify*::
+Allow TLS connections without validating certificates
+
+=== Global options
+
+*--verbose*::
+Show what the CLI is doing and full error details
+
+*--debug*::
+Like --verbose, plus diagnostic logs
+
