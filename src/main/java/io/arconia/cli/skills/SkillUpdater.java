@@ -93,31 +93,20 @@ public final class SkillUpdater {
         ContainerRef repoRef = ContainerRef.parse("%s:%s".formatted(repoBase, entry.source().tag()));
         List<String> allTags = registry.getTags(repoRef).tags();
 
-        // 2. Find the highest stable semver tag
-        Optional<String> highestTag = SemverUtils.findHighestTag(allTags);
-
-        if (highestTag.isPresent() && SemverUtils.compare(highestTag.get(), entry.source().tag()) > 0) {
-            // A higher semver tag exists
-            String newestTag = highestTag.get();
-            String newestRef = "%s:%s".formatted(repoBase, newestTag);
-            return new UpdateCheckResult.UpdateAvailable(entry.name(), entry.source().tag(), newestTag, newestRef);
+        // 2. Move to a newer stable version, if there is one
+        Optional<String> newerVersion = SemverUtils.findNewerVersion(entry.source().tag(), allTags);
+        if (newerVersion.isPresent()) {
+            String newestRef = "%s:%s".formatted(repoBase, newerVersion.get());
+            return new UpdateCheckResult.UpdateAvailable(entry.name(), entry.source().tag(), newerVersion.get(), newestRef);
         }
 
-        // 3. No higher semver tag — check if the installed tag or 'latest' digest changed
-        String checkTag = allTags.contains("latest") && !"latest".equals(entry.source().tag())
-            ? "latest"
-            : entry.source().tag();
-
-        ContainerRef tagContainerRef = ContainerRef.parse("%s:%s".formatted(repoBase, checkTag));
-        String currentDigest = registry.getManifest(tagContainerRef).getDigest();
-
+        // 3. Otherwise stay on the installed tag, and refresh its content if the tag points to something new
+        String currentDigest = registry.getManifest(repoRef).getDigest();
         if (currentDigest.equals(entry.source().digest())) {
             return new UpdateCheckResult.UpToDate(entry.name(), entry.source().tag());
         }
-
-        // Digest changed — update using that tag
-        String newestRef = "%s:%s".formatted(repoBase, checkTag);
-        return new UpdateCheckResult.UpdateAvailable(entry.name(), entry.source().tag(), checkTag, newestRef);
+        return new UpdateCheckResult.UpdateAvailable(entry.name(), entry.source().tag(), entry.source().tag(),
+            "%s:%s".formatted(repoBase, entry.source().tag()));
     }
 
     /**

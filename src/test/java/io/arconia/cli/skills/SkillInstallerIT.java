@@ -216,4 +216,66 @@ class SkillInstallerIT extends OciIntegrationTests {
         }
     }
 
+    @Test
+    void whenInstalledFromManifestThenManifestIsNotRewritten() throws IOException {
+        String ref = publishSkill("declared-untouched", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request")));
+        String handWritten = """
+                {"skills":[
+                    {"name":"pull-request", "source":"%s", "version":"1.0.0"}
+                ]}
+                """.formatted(ref.substring(0, ref.lastIndexOf(':')));
+        Files.writeString(projectRoot.resolve("skills.json"), handWritten);
+        SkillsManifest.SkillEntry entry = SkillsManifest.load(projectRoot).findSkill("pull-request");
+
+        installer.installDeclared(entry, projectRoot);
+        installer.installDeclared(entry, projectRoot);
+
+        assertThat(projectRoot.resolve("skills.json")).hasContent(handWritten);
+        assertThat(projectRoot.resolve(".agents/skills/pull-request/SKILL.md")).exists();
+        assertThat(SkillsLockfile.load(projectRoot).findEntry("pull-request").source().tag()).isEqualTo("1.0.0");
+    }
+
+    @Test
+    void whenLockedThenInstallFromManifestRestoresTheLockedContent() throws IOException {
+        String ref = publishSkill("declared-locked", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request"), "content.md", "original"));
+        installer.install(SkillRef.parse(ref), projectRoot, List.of());
+        SkillsManifest.SkillEntry entry = SkillsManifest.load(projectRoot).findSkill("pull-request");
+        String lockedDigest = SkillsLockfile.load(projectRoot).findEntry("pull-request").source().digest();
+
+        // The same version is published again with different content, and the skill directory is lost
+        publishSkill("declared-locked", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request"), "content.md", "changed"));
+        org.springframework.util.FileSystemUtils.deleteRecursively(projectRoot.resolve(".agents"));
+
+        installer.installDeclared(entry, projectRoot);
+
+        assertThat(projectRoot.resolve(".agents/skills/pull-request/content.md")).hasContent("original");
+        assertThat(SkillsLockfile.load(projectRoot).findEntry("pull-request").source().digest()).isEqualTo(lockedDigest);
+    }
+
+    @Test
+    void whenDeclaredVersionDiffersFromLockThenItIsResolvedAndLocked() throws IOException {
+        String first = publishSkill("declared-changed", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request"), "content.md", "one"));
+        publishSkill("declared-changed", "pull-request", "1.1.0", Map.of("SKILL.md", skillFile("pull-request"), "content.md", "two"));
+        installer.install(SkillRef.parse(first), projectRoot, List.of());
+        SkillsManifest.SkillEntry declared = SkillsManifest.load(projectRoot).findSkill("pull-request").mutate().version("1.1.0").build();
+
+        installer.installDeclared(declared, projectRoot);
+
+        assertThat(projectRoot.resolve(".agents/skills/pull-request/content.md")).hasContent("two");
+        assertThat(SkillsLockfile.load(projectRoot).findEntry("pull-request").source().tag()).isEqualTo("1.1.0");
+    }
+
+    @Test
+    void whenAddedAgainUnchangedThenManifestIsNotRewritten() throws IOException {
+        String ref = publishSkill("add-unchanged", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request")));
+        installer.install(SkillRef.parse(ref), projectRoot, List.of());
+        Path manifest = projectRoot.resolve("skills.json");
+        String reformatted = Files.readString(manifest).replace("  ", "\t");
+        Files.writeString(manifest, reformatted);
+
+        installer.install(SkillRef.parse(ref), projectRoot, List.of());
+
+        assertThat(manifest).hasContent(reformatted);
+    }
+
 }

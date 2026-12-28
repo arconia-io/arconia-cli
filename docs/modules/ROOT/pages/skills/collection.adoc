@@ -76,6 +76,8 @@ arconia skills collection list --ref ghcr.io/org/repo/collection:1.0.0
 
 Check for newer versions of registered collections and update them.
 
+A collection registered with a version (for example `ghcr.io/org/skills-collection:1.0.0`) moves to the newest stable version available in its repository, never to an older version or a pre-release. A collection registered with any other tag (for example `latest`) stays on that tag, and its cached content is refreshed when the tag points to something new.
+
 [source,shell]
 ----
 arconia skills collection update

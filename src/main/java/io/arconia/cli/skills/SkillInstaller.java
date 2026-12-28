@@ -96,6 +96,41 @@ public final class SkillInstaller {
      * @throws IOException if the artifact cannot be pulled or extracted
      */
     public InstallResult install(SkillRef skillRef, Path projectRoot, List<String> additionalBasePaths) throws IOException {
+        return install(skillRef, projectRoot, additionalBasePaths, true);
+    }
+
+    /**
+     * Installs a skill declared in {@code skills.json}, as {@code arconia skills install} does.
+     * <p>
+     * If the lock file records the same source and version, exactly the locked content is installed,
+     * even if the version tag points to something else by now. Otherwise the declared version is
+     * resolved and locked. The manifest is the input here: it is never modified.
+     *
+     * @param entry the skill declared in the manifest
+     * @param projectRoot the project root directory
+     * @return the result of the installation
+     * @throws IOException if the artifact cannot be pulled or extracted
+     */
+    public InstallResult installDeclared(SkillsManifest.SkillEntry entry, Path projectRoot) throws IOException {
+        Assert.notNull(entry, "entry cannot be null");
+        Assert.notNull(projectRoot, "projectRoot cannot be null");
+
+        SkillRef skillRef = SkillRef.parse(entry.version() != null ? "%s:%s".formatted(entry.source(), entry.version()) : entry.source());
+
+        SkillsLockfile.LockfileEntry locked = SkillsLockfile.load(projectRoot).findEntry(skillRef.skillName());
+        if (locked != null
+                && locked.source().registry().equals(skillRef.registry())
+                && locked.source().repository().equals(skillRef.repository())
+                && locked.source().tag().equals(skillRef.effectiveTag())) {
+            skillRef = skillRef.mutate().tag(skillRef.effectiveTag()).digest(locked.source().digest()).build();
+        }
+
+        List<String> additionalBasePaths = entry.additionalBasePaths() != null ? entry.additionalBasePaths() : List.of();
+        return install(skillRef, projectRoot, additionalBasePaths, false);
+    }
+
+    private InstallResult install(SkillRef skillRef, Path projectRoot, List<String> additionalBasePaths,
+                                  boolean declareInManifest) throws IOException {
         Assert.notNull(skillRef, "skillRef cannot be null");
         Assert.notNull(projectRoot, "projectRoot cannot be null");
         Assert.notNull(additionalBasePaths, "additionalBasePaths cannot be null");
@@ -156,8 +191,10 @@ public final class SkillInstaller {
             resolvedAdditionalPaths.add(projectRoot.relativize(vendorInstallPath).toString());
         }
 
-        // 7. Update skills.json
-        updateManifest(skillRef, skillName, additionalBasePaths, projectRoot);
+        // 7. Declare the skill in skills.json, unless it is installed from it
+        if (declareInManifest) {
+            updateManifest(skillRef, skillName, additionalBasePaths, projectRoot);
+        }
 
         // 8. Update skills.lock.json
         updateLockfile(resolvedRef, skillName, installPath, resolvedAdditionalPaths, projectRoot);
@@ -313,8 +350,11 @@ public final class SkillInstaller {
             entryBuilder.additionalBasePaths(additionalBasePaths);
         }
 
-        manifest = manifest.addSkill(entryBuilder.build());
-        manifest.save(projectRoot);
+        // The file is written only when something changed, so that its formatting is left alone otherwise.
+        SkillsManifest.SkillEntry entry = entryBuilder.build();
+        if (!entry.equals(manifest.findSkill(skillName))) {
+            manifest.addSkill(entry).save(projectRoot);
+        }
     }
 
     /**

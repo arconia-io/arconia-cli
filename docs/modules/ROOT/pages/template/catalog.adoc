@@ -52,7 +52,9 @@ arconia template catalog add \
 
 === `update`
 
-Update a registered template catalog or all registered catalogs. For each catalog, checks whether a newer semver tag is available in the OCI registry. If a newer version is found, the stored reference is updated to the latest tag and the cache is refreshed. Otherwise, the existing reference is re-fetched to refresh the cache and digest.
+Update a registered template catalog or all registered catalogs.
+
+A catalog registered with a version (for example `ghcr.io/arconia-io/arconia-templates/catalog:1.0.0`) moves to the newest stable version available in its repository, never to an older version or a pre-release. A catalog registered with any other tag (for example `latest`, or no tag at all) stays on that tag, and its cached content is refreshed when the tag points to something new. A catalog registered with a digest is fixed and only has its cache refreshed.
 
 [source,shell]
 ----

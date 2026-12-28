@@ -75,6 +75,41 @@ class SemverUtilsTests {
         assertThatIllegalArgumentException().isThrownBy(() -> SemverUtils.isRelease(null));
     }
 
+    // --- findNewerVersion ---
+
+    @Test
+    void findNewerVersionMovesToHighestStableVersion() {
+        assertThat(SemverUtils.findNewerVersion("1.0.0", List.of("1.0.0", "1.1.0", "1.2.0", "latest"))).contains("1.2.0");
+    }
+
+    @Test
+    void findNewerVersionNeverMovesToLowerVersion() {
+        assertThat(SemverUtils.findNewerVersion("1.2.0", List.of("1.0.0", "1.1.0", "latest"))).isEmpty();
+    }
+
+    @Test
+    void findNewerVersionIsEmptyWhenAlreadyOnHighestVersion() {
+        assertThat(SemverUtils.findNewerVersion("1.2.0", List.of("1.0.0", "1.2.0", "latest"))).isEmpty();
+    }
+
+    @Test
+    void findNewerVersionIgnoresPreReleasesAndTagsThatAreNotVersions() {
+        assertThat(SemverUtils.findNewerVersion("1.0.0", List.of("1.0.0", "2.0.0-rc.1", "latest", "main", "2"))).isEmpty();
+    }
+
+    @Test
+    void findNewerVersionMovesFromPreReleaseToStableVersion() {
+        assertThat(SemverUtils.findNewerVersion("2.0.0-rc.1", List.of("1.5.0", "2.0.0-rc.1", "2.0.0"))).contains("2.0.0");
+        assertThat(SemverUtils.findNewerVersion("2.0.0-rc.1", List.of("1.5.0", "2.0.0-rc.1", "latest"))).isEmpty();
+    }
+
+    @Test
+    void findNewerVersionKeepsMovingTags() {
+        for (String tag : List.of("latest", "main", "1", "1.2")) {
+            assertThat(SemverUtils.findNewerVersion(tag, List.of("1.0.0", "9.9.9", "latest"))).as(tag).isEmpty();
+        }
+    }
+
     // --- findHighestTag ---
 
     @Test

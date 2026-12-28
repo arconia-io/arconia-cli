@@ -126,6 +126,22 @@ class SkillsManifestTests {
     }
 
     @Test
+    void addSkillKeepsThePositionOfAnExistingEntry() {
+        var first = SkillsManifest.SkillEntry.builder().name("first").source("ghcr.io/org/first").version("1.0.0").build();
+        var second = SkillsManifest.SkillEntry.builder().name("second").source("ghcr.io/org/second").version("1.0.0").build();
+        var third = SkillsManifest.SkillEntry.builder().name("third").source("ghcr.io/org/third").version("1.0.0").build();
+
+        SkillsManifest manifest = SkillsManifest.builder().build()
+            .addSkill(first)
+            .addSkill(second)
+            .addSkill(third)
+            .addSkill(first.mutate().version("2.0.0").build());
+
+        assertThat(manifest.skills()).extracting(SkillsManifest.SkillEntry::name).containsExactly("first", "second", "third");
+        assertThat(manifest.skills().getFirst().version()).isEqualTo("2.0.0");
+    }
+
+    @Test
     void addSkillReplacesExistingEntryWithSameName() {
         var entry1 = SkillsManifest.SkillEntry.builder()
             .name("skill")

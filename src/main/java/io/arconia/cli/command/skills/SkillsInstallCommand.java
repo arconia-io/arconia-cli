@@ -2,7 +2,6 @@ package io.arconia.cli.command.skills;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.List;
 
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.invocation.CommandInvocation;
@@ -60,9 +59,7 @@ public class SkillsInstallCommand extends BaseCommand {
 
         var installer = new SkillInstaller(ArtifactRegistry.create(registryOptions));
         for (SkillsManifest.SkillEntry entry : manifest.skills()) {
-            String reference = entry.version() != null ? "%s:%s".formatted(entry.source(), entry.version()) : entry.source();
-            List<String> additionalBasePaths = entry.additionalBasePaths() != null ? entry.additionalBasePaths() : List.of();
-            SkillInstallation.installByRef(reference, installer, projectRoot, additionalBasePaths, console);
+            SkillInstallation.installDeclared(entry, installer, projectRoot, console);
         }
     }
 

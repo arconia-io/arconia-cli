@@ -538,17 +538,14 @@ public final class SkillCollectionService {
         // 1. List all tags
         List<String> allTags = registry.getTags(containerRef).tags();
 
-        // 2. Find the highest semver tag
-        Optional<String> highestTag = SemverUtils.findHighestTag(allTags);
-
-        if (highestTag.isPresent() && SemverUtils.isSemver(currentTag)
-                && SemverUtils.compare(highestTag.get(), currentTag) > 0) {
-            String newestTag = highestTag.get();
-            String newestRef = "%s:%s".formatted(repoBase, newestTag);
-            return new CollectionUpdateResult.NewVersionAvailable(entry.name(), currentTag, newestTag, newestRef);
+        // 2. Move to a newer stable version, if there is one
+        Optional<String> newerVersion = SemverUtils.findNewerVersion(currentTag, allTags);
+        if (newerVersion.isPresent()) {
+            String newestRef = "%s:%s".formatted(repoBase, newerVersion.get());
+            return new CollectionUpdateResult.NewVersionAvailable(entry.name(), currentTag, newerVersion.get(), newestRef);
         }
 
-        // 3. No higher semver tag — check if the current tag's digest changed
+        // 3. Otherwise stay on the current tag, and refresh the content if the tag points to something new
         String remoteDigest = registry.getIndex(containerRef).getDescriptor().getDigest();
 
         if (entry.digest() != null && entry.digest().equals(remoteDigest)) {

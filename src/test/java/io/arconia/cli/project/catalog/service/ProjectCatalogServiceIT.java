@@ -130,6 +130,44 @@ class ProjectCatalogServiceIT extends OciIntegrationTests {
     }
 
     @Test
+    void updateCatalogMovesFromVersionToNewestVersionAndNotToLatest() throws IOException {
+        String refV1 = pushEmptyCatalog("update-versioned", "1.0.0");
+        String refV2 = pushCatalogWithAnnotations("update-versioned", "1.1.0", Map.of("key", "v2"));
+        pushCatalogWithAnnotations("update-versioned", "latest", Map.of("key", "old"));
+        service.addCatalog("update-versioned", refV1);
+
+        service.updateCatalog("update-versioned");
+
+        assertThat(ProjectCatalogRegistry.findCatalog("update-versioned").ref()).isEqualTo(refV2);
+    }
+
+    @Test
+    void updateCatalogNeverMovesToLowerVersion() throws IOException {
+        pushEmptyCatalog("update-highest", "1.0.0");
+        String refV2 = pushCatalogWithAnnotations("update-highest", "2.0.0", Map.of("key", "v2"));
+        service.addCatalog("update-highest", refV2);
+
+        service.updateCatalog("update-highest");
+
+        assertThat(ProjectCatalogRegistry.findCatalog("update-highest").ref()).isEqualTo(refV2);
+    }
+
+    @Test
+    void updateCatalogFollowsMovingTagAndRefreshesItsContent() throws IOException {
+        pushEmptyCatalog("update-moving", "1.0.0");
+        String latestRef = pushCatalogWithAnnotations("update-moving", "latest", Map.of("key", "first"));
+        service.addCatalog("update-moving", latestRef);
+        String firstDigest = ProjectCatalogRegistry.findCatalog("update-moving").digest();
+        pushCatalogWithAnnotations("update-moving", "latest", Map.of("key", "second"));
+
+        service.updateCatalog("update-moving");
+
+        ProjectCatalogRegistry.CatalogEntry entry = ProjectCatalogRegistry.findCatalog("update-moving");
+        assertThat(entry.ref()).isEqualTo(latestRef);
+        assertThat(entry.digest()).isNotEqualTo(firstDigest);
+    }
+
+    @Test
     void updateCatalogFailsWhenNotRegistered() throws IOException {
         assertThatThrownBy(() -> service.updateCatalog("nonexistent-catalog"))
                 .isInstanceOf(CliException.class)

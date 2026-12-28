@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
@@ -221,10 +222,18 @@ public record SkillsManifest(
     public SkillsManifest addSkill(SkillEntry entry) {
         Assert.notNull(entry, "entry cannot be null");
 
-        List<SkillEntry> updated = new ArrayList<>(skills.stream()
-            .filter(s -> !s.name().equals(entry.name()))
-            .toList());
-        updated.add(entry);
+        // An existing entry is replaced where it is, so that the order of the file is kept.
+        List<SkillEntry> updated = new ArrayList<>(skills);
+        int index = IntStream.range(0, updated.size())
+            .filter(i -> updated.get(i).name().equals(entry.name()))
+            .findFirst()
+            .orElse(-1);
+        if (index >= 0) {
+            updated.set(index, entry);
+        }
+        else {
+            updated.add(entry);
+        }
         return builder().skills(updated).build();
     }
 

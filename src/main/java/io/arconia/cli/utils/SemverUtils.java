@@ -65,6 +65,33 @@ public final class SemverUtils {
      * @param version a valid semver string
      * @return {@code true} if the version has no pre-release suffix
      */
+    /**
+     * Finds the version an artifact should move to when it is updated.
+     * <p>
+     * This is the single update rule of the CLI, used for skills, skill collections and template catalogs:
+     * <ul>
+     *   <li>An artifact tracked by a version (e.g. {@code 1.0.0}) moves to the highest stable version
+     *       among the available tags, if that one is greater. It never moves to a lower version,
+     *       a pre-release or a tag that is not a version.</li>
+     *   <li>An artifact tracked by any other tag (e.g. {@code latest}, {@code main}, {@code 1.2})
+     *       follows that tag: it is never moved to another one. Its content is refreshed
+     *       when the tag points to something new.</li>
+     * </ul>
+     *
+     * @param currentTag the tag the artifact is currently tracked by
+     * @param availableTags the tags available in the repository of the artifact
+     * @return the version to move to, or empty if the artifact should stay on its current tag
+     */
+    public static Optional<String> findNewerVersion(String currentTag, List<String> availableTags) {
+        Assert.notNull(currentTag, "currentTag cannot be null");
+        Assert.notNull(availableTags, "availableTags cannot be null");
+
+        if (!isSemver(currentTag)) {
+            return Optional.empty();
+        }
+        return findHighestTag(availableTags).filter(highest -> compare(highest, currentTag) > 0);
+    }
+
     public static boolean isRelease(String version) {
         Assert.notNull(version, "version cannot be null");
         Matcher matcher = SEMVER_PATTERN.matcher(version);

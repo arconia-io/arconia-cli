@@ -91,6 +91,8 @@ arconia skills add --name my-skill --agent claude --agent vibe
 
 Install all agent skills declared in the project's configuration (`skills.json`). If a skill entry includes `additionalBasePaths`, symlinks are also created in those vendor directories.
 
+`skills.json` declares which skills the project uses, and `skills.lock.json` records the exact content that was installed for each of them (its digest). Commit both files. When the lock file has an entry for the declared source and version, `install` installs exactly that content, so that everyone working on the project gets the same skills. Otherwise it resolves the declared version and records it in the lock file. `install` never modifies `skills.json`.
+
 [source,shell]
 ----
 arconia skills install
@@ -166,6 +168,13 @@ arconia skills remove --name <skill-name>
 === `update`
 
 Update agent skills in the project. The update reads `additionalBasePaths` from `skills.json` and applies the update to all configured vendor directories.
+
+The update follows one rule:
+
+* A skill installed with a version (for example `1.0.0`) moves to the newest stable version available in its repository. It never moves to an older version or to a pre-release.
+* A skill installed with any other tag (for example `latest`) stays on that tag, and is refreshed when the tag points to new content.
+
+The new version is recorded in both `skills.json` and `skills.lock.json`. To keep a skill on its current version, update the others by name with `--name`.
 
 [source,shell]
 ----

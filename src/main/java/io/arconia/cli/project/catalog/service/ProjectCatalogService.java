@@ -3,6 +3,7 @@ package io.arconia.cli.project.catalog.service;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.util.Assert;
 import org.springframework.util.StringUtils;
@@ -12,9 +13,9 @@ import land.oras.Index;
 import land.oras.Registry;
 
 import io.arconia.cli.artifact.ArtifactAnnotations;
-import io.arconia.cli.artifact.VersionSelector;
 import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
+import io.arconia.cli.utils.SemverUtils;
 
 /**
  * Service for managing project catalogs.
@@ -103,7 +104,8 @@ public final class ProjectCatalogService {
 
     /**
      * Updates a catalog in the registry and cache by re-fetching its OCI index.
-     * Checks for a newer semver tag; if found, updates the stored ref to the latest version.
+     * If the catalog was registered with a version and a newer stable version exists,
+     * the stored reference moves to it.
      */
     public void updateCatalog(String catalogName) throws IOException {
         Assert.hasText(catalogName, "catalogName cannot be null or empty");
@@ -113,15 +115,16 @@ public final class ProjectCatalogService {
             throw new CliException("Catalog '%s' is not registered. Run 'arconia template catalog add' to register it first.".formatted(catalogName));
         }
 
+        // A reference with a digest is fixed. Otherwise, a catalog registered with a version moves to
+        // the newest stable version, and one registered with another tag (e.g. 'latest') follows that tag.
         ContainerRef existingRef = ContainerRef.parse(existing.ref());
-        List<String> allTags = registry.getTags(existingRef).tags();
-        String highestTag = VersionSelector.highestVersion(allTags);
-
-        String newRef;
-        if (StringUtils.hasText(highestTag)) {
-            newRef = "%s/%s:%s".formatted(existingRef.getRegistry(), existingRef.getFullRepository(), highestTag);
-        } else {
-            newRef = existing.ref();
+        String newRef = existing.ref();
+        if (!StringUtils.hasText(existingRef.getDigest())) {
+            String currentTag = StringUtils.hasText(existingRef.getTag()) ? existingRef.getTag() : "latest";
+            Optional<String> newerVersion = SemverUtils.findNewerVersion(currentTag, registry.getTags(existingRef).tags());
+            if (newerVersion.isPresent()) {
+                newRef = "%s/%s:%s".formatted(existingRef.getRegistry(), existingRef.getFullRepository(), newerVersion.get());
+            }
         }
 
         console.info("Updating catalog '%s'...".formatted(catalogName));
