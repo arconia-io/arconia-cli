@@ -39,11 +39,14 @@ public class DockerfileRunner implements ImageToolRunner {
 
     public void call(List<String> command) {
         Assert.notEmpty(command, "command cannot be null or empty");
-        ProcessExecutor.execute(ProcessExecutionRequest.builder()
+        int exitCode = ProcessExecutor.execute(ProcessExecutionRequest.builder()
                         .command(command)
                         .targetDirectory(projectPath.toFile())
                         .console(console)
                         .build());
+        if (exitCode != 0) {
+            throw new CliException("Container image build failed with exit code %d".formatted(exitCode));
+        }
     }
 
     public void build(String imageName, @Nullable String dockerfile) {

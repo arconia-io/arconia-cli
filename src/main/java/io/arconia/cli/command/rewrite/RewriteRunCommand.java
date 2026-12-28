@@ -11,6 +11,7 @@ import org.springframework.util.StringUtils;
 import io.arconia.cli.command.BaseCommand;
 import io.arconia.cli.command.options.PassthroughOptions;
 import io.arconia.cli.core.CliConsole;
+import io.arconia.cli.core.CliUsageException;
 import io.arconia.cli.openrewrite.OpenRewriteRunner;
 import io.arconia.cli.openrewrite.RewriteArguments;
 
@@ -39,7 +40,7 @@ public class RewriteRunCommand extends BaseCommand {
     public String recipeLibrary;
 
     @Option(name = "recipe-version", description = """
-            Version of the library containing the OpenRewrite recipe to run (e.g. '4.2.0').
+            Version of the library given with --recipe-library (e.g. '4.2.0').
             If not set, the latest available version is used""")
     @Nullable
     public String recipeVersion;
@@ -49,6 +50,10 @@ public class RewriteRunCommand extends BaseCommand {
 
     @Override
     protected void run(CliConsole console, CommandInvocation invocation) {
+        if (StringUtils.hasText(recipeVersion) && !StringUtils.hasText(recipeLibrary)) {
+            throw new CliUsageException("--recipe-version requires --recipe-library: the version applies to that library.");
+        }
+
         var openRewriteRunner = new OpenRewriteRunner(console, passthroughOptions.getParams());
         var rewriteArgumentsBuilder = RewriteArguments.builder()
             .dryRun(dryRun)

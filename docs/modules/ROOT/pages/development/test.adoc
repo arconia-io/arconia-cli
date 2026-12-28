@@ -108,11 +108,11 @@ For JVM tests:
 
 For native tests:
 
-* `./mvnw test -Pnative` (Linux/macOS with wrapper)
-* `mvn test -Pnative` (Linux/macOS without wrapper)
-* `mvnw.cmd test -Pnative` (Windows with wrapper)
-* `mvn test -Pnative` (Windows without wrapper)
-* `mvnd test -Pnative` (Using Maven Daemon)
+* `./mvnw -PnativeTest test` (Linux/macOS with wrapper)
+* `mvn -PnativeTest test` (Linux/macOS without wrapper)
+* `mvnw.cmd -PnativeTest test` (Windows with wrapper)
+* `mvn -PnativeTest test` (Windows without wrapper)
+* `mvnd -PnativeTest test` (Using Maven Daemon)
 |===
 
 Use `--` to pass parameters directly to the underlying build tool. The `--` separator is required to distinguish Arconia CLI options from build tool parameters.

@@ -45,7 +45,7 @@ public class GradleRunner implements BuildToolRunner {
     @Override
     public void build(BuildArguments buildArguments) {
         Assert.notNull(buildArguments, "buildArguments cannot be null");
-        var action = buildArguments.nativeBuild() ? "nativeBuild" : "build";
+        var action = buildArguments.nativeBuild() ? "nativeCompile" : "build";
         var command = constructGradleCommand(action, buildArguments);
         call(command);
     }

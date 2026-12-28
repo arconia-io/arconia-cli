@@ -37,7 +37,7 @@ class BuildToolCommandsTests {
         Files.writeString(wrapper, """
                 #!/bin/sh
                 echo "$@" > "$(dirname "$0")/arguments.txt"
-                exit ${FAKE_GRADLE_EXIT_CODE:-0}
+                exit "$(cat "$(dirname "$0")/exit-code.txt" 2>/dev/null || echo 0)"
                 """);
         Files.setPosixFilePermissions(wrapper, PosixFilePermissions.fromString("rwxr-xr-x"));
 
@@ -56,6 +56,33 @@ class BuildToolCommandsTests {
 
         assertThat(exitCode).isZero();
         assertThat(gradleArguments()).startsWith("build").doesNotContain("clean");
+    }
+
+    @Test
+    void buildNative() throws IOException {
+        int exitCode = ArconiaCliRunner.run("build", "--native");
+
+        assertThat(exitCode).isZero();
+        assertThat(gradleArguments()).startsWith("nativeCompile");
+    }
+
+    @Test
+    void testNative() throws IOException {
+        int exitCode = ArconiaCliRunner.run("test", "--native");
+
+        assertThat(exitCode).isZero();
+        assertThat(gradleArguments()).startsWith("nativeTest");
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void whenBuildToolFailsThenCommandFails(CapturedOutput output) throws IOException {
+        Files.writeString(projectDir.resolve("exit-code.txt"), "3");
+
+        int exitCode = ArconiaCliRunner.run("build");
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(output.getErr()).contains("Build process failed with exit code 3");
     }
 
     @Test

@@ -21,6 +21,9 @@ import io.arconia.cli.utils.IoUtils;
  */
 public class MavenRunner implements BuildToolRunner {
 
+    private static final String NATIVE_COMPILE_GOAL = "native:compile";
+    private static final String BUILD_IMAGE_GOAL = "spring-boot:build-image";
+
     static final String OPEN_REWRITE_PLUGIN_VERSION = "6.46.1";
     static final String OPEN_REWRITE_CORE_VERSION = "8.90.4";
     static final String OPEN_REWRITE_JAVA_DEPENDENCIES_VERSION = "1.60.2";
@@ -44,14 +47,15 @@ public class MavenRunner implements BuildToolRunner {
     @Override
     public void build(BuildArguments buildArguments) {
         Assert.notNull(buildArguments, "buildArguments cannot be null");
-        var command = constructMavenCommand("clean", buildArguments);
+        var action = buildArguments.nativeBuild() ? NATIVE_COMPILE_GOAL : "package";
+        var command = constructMavenCommand(action, buildArguments);
         call(command);
     }
 
     @Override
     public void test(BuildArguments buildArguments) {
         Assert.notNull(buildArguments, "buildArguments cannot be null");
-        var command = constructMavenCommand("clean", buildArguments);
+        var command = constructMavenCommand("test", buildArguments);
         call(command, Map.of(BootstrapMode.ENV_VAR_KEY, BootstrapMode.TEST.toString()));
     }
 
@@ -66,7 +70,7 @@ public class MavenRunner implements BuildToolRunner {
     @Override
     public void imageBuild(BuildArguments buildArguments) {
         Assert.notNull(buildArguments, "buildArguments cannot be null");
-        var command = constructMavenCommand("clean", buildArguments);
+        var command = constructMavenCommand(BUILD_IMAGE_GOAL, buildArguments);
         call(command);
     }
 
@@ -135,10 +139,11 @@ public class MavenRunner implements BuildToolRunner {
         command.add(action);
 
         if (buildArguments.nativeBuild()) {
-            command.add("-Pnative");
+            // Spring Boot defines a dedicated profile for running the tests as a native image.
+            command.add(action.equals("test") ? "-PnativeTest" : "-Pnative");
         }
 
-        if (buildArguments.skipTests() || action.equals("spring-boot:build-image")) {
+        if (buildArguments.skipTests() || action.equals(BUILD_IMAGE_GOAL)) {
             command.add("-DskipTests");
             command.add("-Dmaven.test.skip=true");
         }

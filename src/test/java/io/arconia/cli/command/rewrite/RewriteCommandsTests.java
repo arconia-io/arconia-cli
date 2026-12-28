@@ -73,4 +73,15 @@ class RewriteCommandsTests {
         assertThat(output.getErr()).contains("--recipe-name is required").contains("Usage: arconia rewrite run");
     }
 
+    @Test
+    void whenRecipeVersionWithoutRecipeLibraryThenUsageError(CapturedOutput output) {
+        int exitCode = ArconiaCliRunner.run("rewrite", "run", "--recipe-name", "com.example.MyRecipe", "--recipe-version", "1.2.0");
+
+        assertThat(exitCode).isEqualTo(2);
+        assertThat(output.getErr())
+                .contains("--recipe-version requires --recipe-library")
+                .contains("Try 'arconia rewrite run --help' for more information.");
+        assertThat(output.getOut()).isEmpty();
+    }
+
 }

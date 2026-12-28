@@ -70,9 +70,17 @@ class MavenRunnerTests {
     @Test
     void buildCommandWithNativeTrait() {
         var arguments = BuildArguments.builder().nativeBuild(true).build();
-        var command = runner.constructMavenCommand("package", arguments);
+        var command = runner.constructMavenCommand("native:compile", arguments);
 
-        assertThat(command).contains("-Pnative");
+        assertThat(command).contains("native:compile", "-Pnative");
+    }
+
+    @Test
+    void testCommandWithNativeTrait() {
+        var arguments = BuildArguments.builder().nativeBuild(true).build();
+        var command = runner.constructMavenCommand("test", arguments);
+
+        assertThat(command).contains("test", "-PnativeTest").doesNotContain("-Pnative");
     }
 
     @Test

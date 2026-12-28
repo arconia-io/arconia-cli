@@ -27,7 +27,7 @@ Maven coordinates of the library containing the OpenRewrite recipe to run (e.g. 
 If not set, the OpenRewrite OSS and Arconia recipe libraries are used
 
 *--recipe-version*=<recipe-version>::
-Version of the library containing the OpenRewrite recipe to run (e.g. '4.2.0').
+Version of the library given with --recipe-library (e.g. '4.2.0').
 If not set, the latest available version is used
 
 === Global options

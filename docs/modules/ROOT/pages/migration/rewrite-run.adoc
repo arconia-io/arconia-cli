@@ -76,7 +76,7 @@ The following options are available:
 
 |`--recipe-version`
 |
-|Version of the recipe library to use. If not provided, the latest available version is resolved automatically. For example: `1.2.0`.
+|Version of the library given with `--recipe-library` (for example `1.2.0`). It can only be used together with that option. If not provided, the latest available version is resolved automatically.
 
 |`--verbose`
 |`false`

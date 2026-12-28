@@ -103,10 +103,10 @@ For Java builds:
 
 For native builds:
 
-* `./gradlew nativeBuild` (Linux/macOS with wrapper)
-* `gradle nativeBuild` (Linux/macOS without wrapper)
-* `gradlew.bat nativeBuild` (Windows with wrapper)
-* `gradle nativeBuild` (Windows without wrapper)
+* `./gradlew nativeCompile` (Linux/macOS with wrapper)
+* `gradle nativeCompile` (Linux/macOS without wrapper)
+* `gradlew.bat nativeCompile` (Windows with wrapper)
+* `gradle nativeCompile` (Windows without wrapper)
 
 |Maven
 a|
@@ -120,11 +120,11 @@ For Java builds:
 
 For native builds:
 
-* `./mvnw package -Pnative` (Linux/macOS with wrapper)
-* `mvn package -Pnative` (Linux/macOS without wrapper)
-* `mvnw.cmd package -Pnative` (Windows with wrapper)
-* `mvn package -Pnative` (Windows without wrapper)
-* `mvnd package -Pnative` (Using Maven Daemon)
+* `./mvnw -Pnative native:compile` (Linux/macOS with wrapper)
+* `mvn -Pnative native:compile` (Linux/macOS without wrapper)
+* `mvnw.cmd -Pnative native:compile` (Windows with wrapper)
+* `mvn -Pnative native:compile` (Windows without wrapper)
+* `mvnd -Pnative native:compile` (Using Maven Daemon)
 |===
 
 Use `--` to pass parameters directly to the underlying build tool. The `--` separator is required to distinguish Arconia CLI options from build tool parameters.
