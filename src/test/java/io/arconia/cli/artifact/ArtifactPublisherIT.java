@@ -45,7 +45,7 @@ class ArtifactPublisherIT extends OciIntegrationTests {
     }
 
     @Test
-    void publishArtifactReturnsManifest() {
+    void publishArtifactReturnsManifest() throws IOException {
         Manifest manifest = publisher.publish(buildArtifactInfo("test-app", "1.0.0", Annotations.empty()));
 
         assertThat(manifest).isNotNull();
@@ -60,7 +60,7 @@ class ArtifactPublisherIT extends OciIntegrationTests {
     }
 
     @Test
-    void publishReturnsManifestWithAnnotations() {
+    void publishReturnsManifestWithAnnotations() throws IOException {
         Annotations annotations = Annotations.ofManifest(Map.of(ArtifactAnnotations.OCI_TITLE, "Test App"));
         Manifest manifest = publisher.publish(buildArtifactInfo("test-app-annotated", "1.0.0", annotations));
 
@@ -72,6 +72,33 @@ class ArtifactPublisherIT extends OciIntegrationTests {
         assertThatThrownBy(() -> publisher.publish(null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("artifactInfo cannot be null");
+    }
+
+    @Test
+    void publishedArtifactContainsOnlyTheFilesThatBelongInIt(@TempDir Path downloadDir) throws IOException {
+        Files.writeString(Files.createDirectories(tempDir.resolve("src/main/java/com/example/build")).resolve("App.java"), "class App {}");
+        Path wrapper = Files.writeString(tempDir.resolve("gradlew"), "#!/bin/sh");
+        wrapper.toFile().setExecutable(true);
+        Files.writeString(Files.createDirectories(tempDir.resolve(".git")).resolve("config"), "[remote]");
+        Files.writeString(Files.createDirectories(tempDir.resolve("build/libs")).resolve("app.jar"), "jar");
+        Files.writeString(Files.createDirectories(tempDir.resolve(".idea")).resolve("workspace.xml"), "<xml/>");
+        Files.writeString(tempDir.resolve(".env"), "SECRET=value");
+        Files.writeString(tempDir.resolve("template-push-report.json"), "{}");
+        ArtifactInfo artifactInfo = buildArtifactInfo("test-app-content", "1.0.0", Annotations.empty());
+
+        publisher.publish(artifactInfo);
+
+        Registry registry = Registry.builder().withRegistry(registryUrl).withInsecure(true).withSkipTlsVerify(true).build();
+        Path downloaded = new ArtifactDownloader(registry).download("downloaded",
+                "%s/test/test-app-content:1.0.0".formatted(registryUrl), downloadDir);
+        assertThat(downloaded.resolve("README.md")).exists();
+        assertThat(downloaded.resolve("src/main/java/com/example/build/App.java")).exists();
+        assertThat(downloaded.resolve("gradlew")).isExecutable();
+        assertThat(downloaded.resolve(".git")).doesNotExist();
+        assertThat(downloaded.resolve("build")).doesNotExist();
+        assertThat(downloaded.resolve(".idea")).doesNotExist();
+        assertThat(downloaded.resolve(".env")).doesNotExist();
+        assertThat(downloaded.resolve("template-push-report.json")).doesNotExist();
     }
 
     private ArtifactInfo buildArtifactInfo(String repo, String tag, Annotations annotations) {

@@ -61,4 +61,38 @@ class GitUtilsTests {
             .contains("arconia-cli");
     }
 
+    @Test
+    void stripCredentialsRemovesTokenFromHttpsUrl() {
+        assertThat(GitUtils.stripCredentials("https://x-access-token:ghs_secret@github.com/arconia-io/arconia-cli.git"))
+            .isEqualTo("https://github.com/arconia-io/arconia-cli.git");
+        assertThat(GitUtils.stripCredentials("https://gitlab-ci-token:secret@gitlab.com/org/repo.git"))
+            .isEqualTo("https://gitlab.com/org/repo.git");
+        assertThat(GitUtils.stripCredentials("http://user@example.com/org/repo.git"))
+            .isEqualTo("http://example.com/org/repo.git");
+    }
+
+    @Test
+    void stripCredentialsLeavesOtherUrlsUnchanged() {
+        assertThat(GitUtils.stripCredentials("https://github.com/arconia-io/arconia-cli.git"))
+            .isEqualTo("https://github.com/arconia-io/arconia-cli.git");
+        assertThat(GitUtils.stripCredentials("git@github.com:arconia-io/arconia-cli.git"))
+            .isEqualTo("git@github.com:arconia-io/arconia-cli.git");
+        assertThat(GitUtils.stripCredentials("https://example.com/org/repo@v2.git"))
+            .isEqualTo("https://example.com/org/repo@v2.git");
+    }
+
+    @Test
+    void listFilesReturnsNullForNonGitDirectory() {
+        assertThat(GitUtils.listFiles(tempDir)).isNull();
+    }
+
+    @Test
+    void listFilesReturnsTrackedFilesInGitRepo() {
+        Path projectRoot = Path.of(System.getProperty("user.dir"));
+        assertThat(GitUtils.listFiles(projectRoot))
+            .isNotNull()
+            .contains(Path.of("build.gradle"))
+            .noneMatch(path -> path.startsWith("build"));
+    }
+
 }
