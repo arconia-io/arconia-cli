@@ -180,16 +180,6 @@ class BuildToolCommandsTests {
         assertThat(gradleArguments()).contains("rewriteDiscover");
     }
 
-    @Test
-    @ExtendWith(OutputCaptureExtension.class)
-    void whenMultiArchImageWithoutPublishingThenFail(CapturedOutput output) {
-        int exitCode = ArconiaCliRunner.run("image", "build", "buildpacks", "-t", "demo",
-                "--image-platform", "linux/amd64,linux/arm64", "--image-platform", "linux/riscv64");
-
-        assertThat(exitCode).isEqualTo(1);
-        assertThat(output.getErr()).contains("--publish-image is required for multi-arch builds");
-        assertThat(projectDir.resolve("arguments.txt")).doesNotExist();
-    }
 
     private String gradleArguments() throws IOException {
         return Files.readString(projectDir.resolve("arguments.txt")).strip();

@@ -11,7 +11,6 @@ import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.util.Assert;
-import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 import io.arconia.cli.core.CliConsole;
@@ -188,7 +187,7 @@ public final class GradleRunner extends BuildToolRunner {
         if (imageArguments.publishImage()) {
             command.add("--publishImage");
         }
-        if (!CollectionUtils.isEmpty(imageArguments.imagePlatforms()) && imageArguments.imagePlatforms().size() == 1) {
+        if (imageArguments.imagePlatforms().size() == 1) {
             command.add("--imagePlatform=%s".formatted(imageArguments.imagePlatforms().getFirst()));
         }
     }

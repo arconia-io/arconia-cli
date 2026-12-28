@@ -9,12 +9,14 @@ import org.aesh.command.option.Mixin;
 import org.aesh.command.option.Option;
 import org.aesh.command.option.OptionList;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import io.arconia.cli.build.BuildArguments;
 import io.arconia.cli.build.BuildImageArguments;
 import io.arconia.cli.command.BaseCommand;
 import io.arconia.cli.command.options.PassthroughOptions;
 import io.arconia.cli.core.CliConsole;
+import io.arconia.cli.core.CliUsageException;
 import io.arconia.cli.image.BuildpacksRunner;
 
 /**
@@ -47,21 +49,22 @@ public class ImageBuildBuildpacksCommand extends BaseCommand {
     public boolean publishImage;
 
     @OptionList(name = "image-platform",
-                description = "Platform for the image to build (e.g. linux/amd64). Repeat the option or separate values with commas for multi-arch builds. Defaults to the platform of the host machine")
+                description = "Platform for the image to build (e.g. linux/amd64). Repeat the option or separate values with commas to build a multi-arch image, which requires --image-name with a tag and --publish-image. Defaults to the platform of the host machine")
     @Nullable
     public List<String> imagePlatforms;
 
     @Option(name = "clean", hasValue = false, description = "Perform a clean build")
     public boolean clean;
 
-    @Option(name = "skip-tests", hasValue = false, description = "Skip tests")
-    public boolean skipTests;
-
     @Mixin
     public PassthroughOptions passthroughOptions;
 
     @Override
     protected void run(CliConsole console, CommandInvocation invocation) {
+        if (publishImage && !StringUtils.hasText(imageName)) {
+            throw new CliUsageException("--publish-image requires --image-name, including the registry to publish to.");
+        }
+
         var buildpacksRunner = new BuildpacksRunner(console, passthroughOptions.getParams());
         var buildArguments = BuildArguments.builder()
             .buildImageArguments(BuildImageArguments.builder()
@@ -73,7 +76,6 @@ public class ImageBuildBuildpacksCommand extends BaseCommand {
                 .imagePlatforms(imagePlatforms)
                 .build())
             .clean(clean)
-            .skipTests(skipTests)
             .build();
         buildpacksRunner.build(buildArguments);
     }

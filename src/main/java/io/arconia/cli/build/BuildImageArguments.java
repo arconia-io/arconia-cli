@@ -10,8 +10,23 @@ public record BuildImageArguments(
         @Nullable String runImage,
         boolean cleanCache,
         boolean publishImage,
-        @Nullable List<String> imagePlatforms
+        List<String> imagePlatforms
 ) {
+
+    public BuildImageArguments {
+        imagePlatforms = imagePlatforms != null ? List.copyOf(imagePlatforms) : List.of();
+    }
+
+    /**
+     * Returns the arguments to build and publish the image of a single platform, as part of a multi-arch build.
+     *
+     * @param platformImageName the name of the image for that platform
+     * @param platform the platform
+     * @param cleanCache whether the Buildpacks cache should be cleaned first, if requested for the build
+     */
+    public BuildImageArguments forPlatform(String platformImageName, String platform, boolean cleanCache) {
+        return new BuildImageArguments(platformImageName, builderImage, runImage, this.cleanCache && cleanCache, true, List.of(platform));
+    }
 
     public static Builder builder() {
         return new Builder();

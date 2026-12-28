@@ -147,9 +147,10 @@ public abstract class BaseCommand implements Command<CommandInvocation> {
      * Describes a failed request to an OCI registry in terms of what the user can do about it.
      */
     private static String describe(OrasException ex) {
+        // The registry client reports a missing HTTP response (e.g. the registry cannot be reached) without a valid status.
         Integer statusCode = ex.getStatusCode();
-        if (statusCode == null) {
-            return "The request to the OCI registry failed: %s".formatted(ex.getMessage());
+        if (statusCode == null || statusCode <= 0) {
+            return "Cannot reach the OCI registry: %s. Check the registry address and your network connection.".formatted(ex.getMessage());
         }
         return switch (statusCode) {
             case 401, 403 -> "The OCI registry denied access (HTTP %d). Check that you are logged in to the registry and allowed to access the artifact."

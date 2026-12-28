@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DisabledOnOs(OS.WINDOWS)
 class DockerfileRunnerTests {
 
-    private final DockerfileRunner runner = new DockerfileRunner(new TestConsole(), List.of(), OciRuntime.DOCKER);
+    private final DockerfileRunner runner = new DockerfileRunner(new TestConsole(), OciRuntime.DOCKER);
 
     @Test
     void whenCommandSucceedsThenNoFailure() {

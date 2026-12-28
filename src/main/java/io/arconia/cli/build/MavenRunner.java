@@ -8,7 +8,6 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.util.Assert;
-import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 import io.arconia.cli.core.CliConsole;
@@ -185,7 +184,7 @@ public final class MavenRunner extends BuildToolRunner {
         if (imageArguments.publishImage()) {
             command.add("-Dspring-boot.build-image.publish=true");
         }
-        if (!CollectionUtils.isEmpty(imageArguments.imagePlatforms()) && imageArguments.imagePlatforms().size() == 1) {
+        if (imageArguments.imagePlatforms().size() == 1) {
             command.add("-Dspring-boot.build-image.imagePlatform=%s".formatted(imageArguments.imagePlatforms().getFirst()));
         }
     }

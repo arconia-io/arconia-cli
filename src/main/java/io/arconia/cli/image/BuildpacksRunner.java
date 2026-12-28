@@ -4,10 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.util.Assert;
-import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
-
-import land.oras.Registry;
 
 import io.arconia.cli.artifact.ArtifactRegistry;
 import io.arconia.cli.build.BuildArguments;
@@ -15,6 +12,8 @@ import io.arconia.cli.build.BuildImageArguments;
 import io.arconia.cli.build.BuildToolRunner;
 import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
+import io.arconia.cli.core.CliUsageException;
+import io.arconia.cli.image.MultiArchImagePublisher.PlatformImage;
 
 /**
  * Builds container images using Buildpacks, through the Spring Boot plugin of the build tool.
@@ -31,119 +30,80 @@ public class BuildpacksRunner {
         this.buildToolRunner = BuildToolRunner.create(console, additionalParameters);
     }
 
+    /**
+     * Builds the image. When several platforms are requested, one image is built and pushed
+     * for each of them, and a multi-arch index referencing them is pushed under the image name.
+     */
     public void build(BuildArguments buildArguments) {
         Assert.notNull(buildArguments, "buildArguments cannot be null");
 
-        if (isMultiArchBuild(buildArguments)) {
-            buildMultiArch(buildArguments);
-        } else {
+        BuildImageArguments imageArguments = buildArguments.buildImageArguments();
+        if (imageArguments == null || imageArguments.imagePlatforms().size() <= 1) {
             buildToolRunner.imageBuild(buildArguments);
-        }
-    }
-
-    private boolean isMultiArchBuild(BuildArguments buildArguments) {
-        var imageArgs = buildArguments.buildImageArguments();
-        return imageArgs != null
-                && !CollectionUtils.isEmpty(imageArgs.imagePlatforms())
-                && imageArgs.imagePlatforms().size() > 1;
-    }
-
-    private void buildMultiArch(BuildArguments buildArguments) {
-        var imageArgs = buildArguments.buildImageArguments();
-        Assert.notNull(imageArgs, "buildImageArguments must not be null for multi-arch builds");
-
-        var imageName = imageArgs.imageName();
-        var platforms = imageArgs.imagePlatforms();
-
-        // Validate preconditions
-        if (!StringUtils.hasText(imageName)) {
-            throw new CliException("--image-name is required for multi-arch builds");
-        }
-        if (!imageArgs.publishImage()) {
-            throw new CliException("--publish-image is required for multi-arch builds (images must be pushed to registry for the manifest index)");
+            return;
         }
 
-        // Validate image name includes a tag
-        int tagSeparator = imageName.lastIndexOf(':');
-        if (tagSeparator < 0 || tagSeparator < imageName.lastIndexOf('/')) {
-            throw new CliException("Image name '%s' must include a tag (e.g. myregistry/myapp:1.0) for multi-arch builds".formatted(imageName));
-        }
+        // Check everything before building anything: each platform takes minutes to build and is pushed right away.
+        List<PlatformImage> platformImages = platformImages(imageArguments);
 
-        console.newLine();
-        console.info("Starting multi-arch build for %d platform(s): %s".formatted(
-                platforms.size(), String.join(", ", platforms)));
-        console.newLine();
+        console.info("Building images for %d platforms: %s".formatted(platformImages.size(),
+                String.join(", ", platformImages.stream().map(PlatformImage::platformString).toList())));
 
-        List<MultiArchImagePublisher.PlatformImage> builtImages = new ArrayList<>();
-
-        for (int i = 0; i < platforms.size(); i++) {
-            String platform = platforms.get(i);
-            String platformImageName = ImagePlatformUtils.platformSpecificImageName(imageName, platform);
-
-            console.info("Building image for platform %s (%d/%d)...".formatted(
-                    platform, i + 1, platforms.size()));
-            console.info("Image name: %s".formatted(platformImageName));
-            console.info("====================================");
-
+        List<PlatformImage> pushedImages = new ArrayList<>();
+        for (PlatformImage platformImage : platformImages) {
+            console.newLine();
+            console.info("Building image for platform %s (%d/%d): %s".formatted(platformImage.platformString(),
+                    pushedImages.size() + 1, platformImages.size(), platformImage.imageRef()));
             try {
-                // Build per-platform image with single platform and publishImage enabled
-                var perPlatformImageArgs = BuildImageArguments.builder()
-                        .imageName(platformImageName)
-                        .builderImage(imageArgs.builderImage())
-                        .runImage(imageArgs.runImage())
-                        .cleanCache(imageArgs.cleanCache())
-                        .publishImage(true)
-                        .imagePlatforms(List.of(platform))
-                        .build();
-
-                var perPlatformBuildArgs = BuildArguments.builder()
-                        .buildImageArguments(perPlatformImageArgs)
-                        .clean(buildArguments.clean())
-                        .skipTests(buildArguments.skipTests())
-                        .build();
-
-                buildToolRunner.imageBuild(perPlatformBuildArgs);
-
-                builtImages.add(new MultiArchImagePublisher.PlatformImage(platformImageName, platform));
-
-                console.newLine();
-                console.info("====================================");
-                console.info("Successfully built and pushed image for platform %s".formatted(platform));
-                console.newLine();
-            } catch (Exception ex) {
-                console.newLine();
-                console.info("Failed to build image for platform %s".formatted(platform));
-                if (!builtImages.isEmpty()) {
-                    console.info("The following platform images were already built and pushed:");
-                    for (MultiArchImagePublisher.PlatformImage built : builtImages) {
-                        console.info("  - %s (%s)".formatted(built.imageRef(), built.platformString()));
-                    }
-                }
-                throw new CliException("Multi-arch build failed for platform '%s'".formatted(platform), ex);
+                // The application and the Buildpacks cache are cleaned once, before the first image.
+                boolean first = pushedImages.isEmpty();
+                buildToolRunner.imageBuild(BuildArguments.builder()
+                        .clean(first && buildArguments.clean())
+                        .offline(buildArguments.offline())
+                        .buildImageArguments(imageArguments.forPlatform(platformImage.imageRef(), platformImage.platformString(), first))
+                        .build());
             }
+            catch (CliException ex) {
+                throw new CliException("%s (platform %s).%s".formatted(ex.getMessage(), platformImage.platformString(), describe(pushedImages)), ex);
+            }
+            pushedImages.add(platformImage);
         }
 
-        // Create and push the multi-arch manifest index
-        console.info("All platform images built successfully. Creating manifest index...");
+        console.newLine();
+        console.info("Pushed platform images:");
+        pushedImages.forEach(pushed -> console.info("  %s (%s)".formatted(pushed.imageRef(), pushed.platformString())));
         console.newLine();
 
+        // The index is pushed with the credentials of the local container tools (e.g. 'podman login'),
+        // not the ones the build tool used to push the images.
+        new MultiArchImagePublisher(ArtifactRegistry.create(), console).publish(imageArguments.imageName(), pushedImages);
+    }
+
+    private static List<PlatformImage> platformImages(BuildImageArguments imageArguments) {
+        String imageName = imageArguments.imageName();
+        if (!StringUtils.hasText(imageName)) {
+            throw new CliUsageException("--image-name is required to build an image for several platforms.");
+        }
+        if (!imageArguments.publishImage()) {
+            throw new CliUsageException("--publish-image is required to build an image for several platforms: "
+                    + "the image of each platform is pushed to the registry, where the multi-arch index is created.");
+        }
         try {
-            Registry registry = ArtifactRegistry.create();
-            var publisher = new MultiArchImagePublisher(registry, console);
-            publisher.publish(imageName, builtImages);
-        } catch (Exception ex) {
-            console.info("Failed to create multi-arch manifest index");
-            console.info("The following platform images were built and pushed:");
-            for (MultiArchImagePublisher.PlatformImage built : builtImages) {
-                console.info("  - %s (%s)".formatted(built.imageRef(), built.platformString()));
-            }
-            throw new CliException("Failed to create multi-arch manifest index for '%s'".formatted(imageName), ex);
+            return imageArguments.imagePlatforms().stream()
+                    .distinct()
+                    .map(platform -> new PlatformImage(ImagePlatformUtils.platformSpecificImageName(imageName, platform), platform))
+                    .toList();
         }
+        catch (IllegalArgumentException ex) {
+            throw new CliUsageException(ex.getMessage());
+        }
+    }
 
-        console.newLine();
-        console.info("Multi-arch build complete!");
-        console.info("Platforms: %s".formatted(String.join(", ", platforms)));
-        console.info("Image: %s".formatted(imageName));
+    private static String describe(List<PlatformImage> pushedImages) {
+        if (pushedImages.isEmpty()) {
+            return "";
+        }
+        return " Already pushed: %s.".formatted(String.join(", ", pushedImages.stream().map(PlatformImage::imageRef).toList()));
     }
 
 }

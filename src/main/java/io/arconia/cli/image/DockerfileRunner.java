@@ -22,17 +22,27 @@ import io.arconia.cli.utils.IoUtils;
  */
 public class DockerfileRunner {
 
+    /**
+     * Where a Dockerfile or Containerfile is looked for in a project, in order of preference.
+     */
+    private static final List<String> DOCKERFILE_LOCATIONS = List.of(
+            "Containerfile",
+            "Dockerfile",
+            "src/main/podman/Containerfile",
+            "src/main/podman/Dockerfile",
+            "src/main/docker/Containerfile",
+            "src/main/docker/Dockerfile");
+
     private final CliConsole console;
     private final BuildToolRunner buildToolRunner;
     private final Path projectPath;
     private final OciRuntime ociRuntime;
 
-    public DockerfileRunner(CliConsole console, List<String> additionalParameters, OciRuntime ociRuntime) {
+    public DockerfileRunner(CliConsole console, OciRuntime ociRuntime) {
         Assert.notNull(console, "console cannot be null");
-        Assert.notNull(additionalParameters, "additionalParameters cannot be null");
         Assert.notNull(ociRuntime, "ociRuntime cannot be null");
         this.console = console;
-        this.buildToolRunner = BuildToolRunner.create(console, additionalParameters);
+        this.buildToolRunner = BuildToolRunner.create(console, List.of());
         this.projectPath = IoUtils.getProjectPath();
         this.ociRuntime = ociRuntime;
     }
@@ -65,7 +75,7 @@ public class DockerfileRunner {
 
         console.info("Building container image...");
         console.newLine();
-        var command = constructImageCommand("build", imageName, dockerfilePath);
+        var command = constructImageCommand(imageName, dockerfilePath);
         call(command);
     }
 
@@ -84,17 +94,8 @@ public class DockerfileRunner {
             throw new CliException("Cannot find Dockerfile or Containerfile at the specified path: %s".formatted(dockerfile));
         }
 
-        // Search for Dockerfile or Containerfile in supported locations
-        List<Path> candidates = List.of(
-            projectPath.resolve("Containerfile"),
-            projectPath.resolve("Dockerfile"),
-            projectPath.resolve("src/main/podman/Containerfile"),
-            projectPath.resolve("src/main/podman/Dockerfile"),
-            projectPath.resolve("src/main/docker/Containerfile"),
-            projectPath.resolve("src/main/docker/Dockerfile")
-        );
-
-        for (Path candidate : candidates) {
+        for (String location : DOCKERFILE_LOCATIONS) {
+            Path candidate = projectPath.resolve(location);
             if (candidate.toFile().isFile()) {
                 console.verbose("Dockerfile/Containerfile: %s".formatted(candidate));
                 return candidate;
@@ -104,12 +105,12 @@ public class DockerfileRunner {
         throw new CliException("Cannot find Dockerfile or Containerfile at any of the supported locations");
     }
 
-    private List<String> constructImageCommand(String action, String imageName, Path dockerfilePath) {
+    private List<String> constructImageCommand(String imageName, Path dockerfilePath) {
         List<String> command = new ArrayList<>();
 
         command.add(getImageToolExecutable().getAbsolutePath());
 
-        command.add(action);
+        command.add("build");
 
         command.add("--tag");
         command.add(imageName);

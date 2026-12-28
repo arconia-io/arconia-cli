@@ -102,10 +102,6 @@ The following options are available:
 |`false`
 |Perform a clean build of the application before building the image.
 
-|`--skip-tests`
-|`false`
-|Skip tests during the application build.
-
 |`--verbose`
 |`false`
 |Show what the CLI is doing and, when a command fails, the full error details.
@@ -119,7 +115,7 @@ The following options are available:
 |Display help information for the command.
 |===
 
-TIP: To push the image to a registry using `--publish-image`, authenticate first (e.g., `podman login ghcr.io`). Registry credentials can also be configured in your Spring Boot build plugin for CI/CD environments.
+TIP: `--publish-image` requires `--image-name`, including the registry to publish to. To push the image, authenticate first (e.g., `podman login ghcr.io`). Registry credentials can also be configured in your Spring Boot build plugin for CI/CD environments.
 
 == Build Tool Integration
 
@@ -158,6 +154,12 @@ When you specify multiple platforms with `--image-platform`, the CLI orchestrate
 3. An OCI image index (manifest list) is created that references all platform-specific images and is pushed to the registry under the original tag.
 
 This means consumers can pull the image by its base tag (e.g., `my-app:1.0.0`) and their container runtime will automatically select the correct platform-specific image.
+
+A multi-arch build requires `--image-name` with a tag and `--publish-image`. The CLI checks this, and the format of every platform, before it builds anything.
+
+NOTE: The index is pushed by the CLI itself, using the credentials of your local container tools (for example after `podman login ghcr.io` or `docker login ghcr.io`). Credentials configured only in the Spring Boot build plugin are used to push the platform-specific images, but not the index. The platform-specific tags (such as `1.0.0-linux-amd64`) remain in the registry next to the index.
+
+If the build of one platform fails, the command stops and lists the platform images that were already pushed.
 
 [source,shell]
 ----

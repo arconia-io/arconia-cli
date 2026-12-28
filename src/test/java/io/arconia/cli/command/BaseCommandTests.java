@@ -129,6 +129,14 @@ class BaseCommandTests {
     }
 
     @Test
+    void whenRegistryCannotBeReachedThenSaySo(CapturedOutput output) {
+        int exitCode = run("fail", "--registry-status", "-1");
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(output.getErr()).contains("Cannot reach the OCI registry").doesNotContain("HTTP -1");
+    }
+
+    @Test
     void whenOtherRegistryFailureThenReportStatus(CapturedOutput output) {
         int exitCode = run("fail", "--registry-status", "500");
 

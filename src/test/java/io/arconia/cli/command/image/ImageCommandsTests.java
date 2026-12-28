@@ -75,7 +75,6 @@ class ImageCommandsTests {
                 .contains("--publish-image")
                 .contains("--image-platform")
                 .contains("--clean")
-                .contains("--skip-tests")
                 .contains("<param>")
                 .contains("--verbose");
         assertThat(output.getErr()).isEmpty();
@@ -119,6 +118,22 @@ class ImageCommandsTests {
 
         assertThat(exitCode).isEqualTo(2);
         assertThat(output.getErr()).contains("Invalid value 'nope'").contains("docker, podman");
+    }
+
+    @Test
+    void whenPublishingWithoutImageNameThenUsageError(CapturedOutput output) {
+        int exitCode = ArconiaCliRunner.run("image", "build", "buildpacks", "--publish-image");
+
+        assertThat(exitCode).isEqualTo(2);
+        assertThat(output.getErr()).contains("--publish-image requires --image-name");
+    }
+
+    @Test
+    void buildpacksNoLongerAcceptsSkipTests(CapturedOutput output) {
+        int exitCode = ArconiaCliRunner.run("image", "build", "buildpacks", "--skip-tests");
+
+        assertThat(exitCode).isEqualTo(2);
+        assertThat(output.getErr()).contains("--skip-tests");
     }
 
 }

@@ -61,48 +61,14 @@ class ImagePlatformUtilsTests {
     void parsePlatformWithInvalidFormatThrows() {
         assertThatThrownBy(() -> ImagePlatformUtils.parsePlatform("linux"))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Invalid platform string");
+                .hasMessageContaining("Invalid platform");
     }
 
     @Test
     void parsePlatformWithTooManyPartsThrows() {
         assertThatThrownBy(() -> ImagePlatformUtils.parsePlatform("linux/arm/v7/extra"))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Invalid platform string");
-    }
-
-    // -- deriveArchSuffix tests --
-
-    @Test
-    void deriveArchSuffixAmd64() {
-        assertThat(ImagePlatformUtils.deriveArchSuffix("linux/amd64")).isEqualTo("amd64");
-    }
-
-    @Test
-    void deriveArchSuffixArm64() {
-        assertThat(ImagePlatformUtils.deriveArchSuffix("linux/arm64")).isEqualTo("arm64");
-    }
-
-    @Test
-    void deriveArchSuffixWithVariant() {
-        assertThat(ImagePlatformUtils.deriveArchSuffix("linux/arm/v7")).isEqualTo("armv7");
-    }
-
-    @Test
-    void deriveArchSuffixWithVariantV6() {
-        assertThat(ImagePlatformUtils.deriveArchSuffix("linux/arm/v6")).isEqualTo("armv6");
-    }
-
-    @Test
-    void deriveArchSuffixWithNullThrows() {
-        assertThatThrownBy(() -> ImagePlatformUtils.deriveArchSuffix(null))
-                .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void deriveArchSuffixWithInvalidFormatThrows() {
-        assertThatThrownBy(() -> ImagePlatformUtils.deriveArchSuffix("linux"))
-                .isInstanceOf(IllegalArgumentException.class);
+                .hasMessageContaining("Invalid platform");
     }
 
     // -- platformSpecificImageName tests --
@@ -110,25 +76,25 @@ class ImagePlatformUtilsTests {
     @Test
     void platformSpecificImageNameWithRegistryAndTag() {
         assertThat(ImagePlatformUtils.platformSpecificImageName("ghcr.io/org/myapp:1.0", "linux/amd64"))
-                .isEqualTo("ghcr.io/org/myapp:1.0-amd64");
+                .isEqualTo("ghcr.io/org/myapp:1.0-linux-amd64");
     }
 
     @Test
     void platformSpecificImageNameWithArm64() {
         assertThat(ImagePlatformUtils.platformSpecificImageName("ghcr.io/org/myapp:1.0", "linux/arm64"))
-                .isEqualTo("ghcr.io/org/myapp:1.0-arm64");
+                .isEqualTo("ghcr.io/org/myapp:1.0-linux-arm64");
     }
 
     @Test
     void platformSpecificImageNameWithVariant() {
         assertThat(ImagePlatformUtils.platformSpecificImageName("ghcr.io/org/myapp:latest", "linux/arm/v7"))
-                .isEqualTo("ghcr.io/org/myapp:latest-armv7");
+                .isEqualTo("ghcr.io/org/myapp:latest-linux-arm-v7");
     }
 
     @Test
     void platformSpecificImageNameSimpleImageWithTag() {
         assertThat(ImagePlatformUtils.platformSpecificImageName("myapp:1.0", "linux/amd64"))
-                .isEqualTo("myapp:1.0-amd64");
+                .isEqualTo("myapp:1.0-linux-amd64");
     }
 
     @Test
@@ -153,7 +119,30 @@ class ImagePlatformUtilsTests {
     @Test
     void platformSpecificImageNameWithPortInRegistry() {
         assertThat(ImagePlatformUtils.platformSpecificImageName("localhost:5000/myapp:1.0", "linux/amd64"))
-                .isEqualTo("localhost:5000/myapp:1.0-amd64");
+                .isEqualTo("localhost:5000/myapp:1.0-linux-amd64");
+    }
+
+    @Test
+    void platformSpecificImageNameDiffersPerOperatingSystem() {
+        assertThat(ImagePlatformUtils.platformSpecificImageName("myapp:1.0", "linux/amd64"))
+                .isNotEqualTo(ImagePlatformUtils.platformSpecificImageName("myapp:1.0", "windows/amd64"));
+    }
+
+    @Test
+    void platformSpecificImageNameWithDigestThrows() {
+        assertThatThrownBy(() -> ImagePlatformUtils.platformSpecificImageName("ghcr.io/org/myapp@sha256:abc123", "linux/amd64"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("must have a tag instead of a digest");
+    }
+
+    @Test
+    void platformSpecificImageNameWithInvalidPlatformThrows() {
+        for (String platform : new String[] { "arm64", "linux/", "/amd64", "linux/arm/v7/extra" }) {
+            assertThatThrownBy(() -> ImagePlatformUtils.platformSpecificImageName("myapp:1.0", platform))
+                    .as(platform)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("Invalid platform '%s'".formatted(platform));
+        }
     }
 
 }

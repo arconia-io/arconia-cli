@@ -1,7 +1,5 @@
 package io.arconia.cli.command.image;
 
-import java.util.List;
-
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.invocation.CommandInvocation;
 import org.aesh.command.option.CompletionFallback;
@@ -42,7 +40,7 @@ public class ImageBuildDockerfileCommand extends BaseCommand {
     protected void run(CliConsole console, CommandInvocation invocation) {
         var resolvedRuntime = ociRuntime != null ? ociRuntime : OciRuntime.detect();
         console.verbose("OCI runtime: %s".formatted(resolvedRuntime.getExecutableName()));
-        var dockerfileRunner = new DockerfileRunner(console, List.of(), resolvedRuntime);
+        var dockerfileRunner = new DockerfileRunner(console, resolvedRuntime);
         dockerfileRunner.build(imageName, dockerfile);
     }
 
