@@ -17,10 +17,13 @@ import land.oras.ContainerRef;
 import land.oras.Registry;
 
 import io.arconia.cli.OciIntegrationTests;
+import io.arconia.cli.artifact.ArtifactConfigParser;
 import io.arconia.cli.artifact.ArtifactInfo;
 import io.arconia.cli.artifact.ArtifactPublisher;
 import io.arconia.cli.project.oci.ProjectConfig;
 import io.arconia.cli.project.oci.ProjectMediaTypes;
+
+import io.arconia.cli.testsupport.TestConsole;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -99,7 +102,15 @@ class SkillInstallerIT extends OciIntegrationTests {
         // The skill 'pull-request' published under a repository named 'my-skill'
         Path skillDirectory = createSkillDirectory("pull-request", Map.of("SKILL.md", skillFile("pull-request")));
         String ref = "%s/install-mismatch/my-skill:1.0.0".formatted(registryUrl);
-        new SkillPublisher(registry).publish(skillDirectory, SkillRef.parse(ref), Map.of());
+        // The CLI refuses to publish such a skill: publish it the way another tool could.
+        new ArtifactPublisher(registry).publish(ArtifactInfo.builder()
+                .config(ArtifactConfigParser.fromObject(Map.of("name", "pull-request"), SkillMediaTypes.SKILL_CONFIG))
+                .annotations(Annotations.empty())
+                .path(skillDirectory)
+                .containerRef(ContainerRef.parse(ref))
+                .artifactType(ArtifactType.from(SkillMediaTypes.SKILL_ARTIFACT_TYPE))
+                .contentType(SkillMediaTypes.SKILL_CONTENT_LAYER)
+                .build());
 
         assertThatThrownBy(() -> installer.install(SkillRef.parse(ref), projectRoot, List.of()))
                 .isInstanceOf(IOException.class)
@@ -172,7 +183,7 @@ class SkillInstallerIT extends OciIntegrationTests {
     private String publishSkill(String namespace, String name, String tag, Map<String, String> files) throws IOException {
         Path skillDirectory = createSkillDirectory(name, files);
         String ref = "%s/%s/%s:%s".formatted(registryUrl, namespace, name, tag);
-        new SkillPublisher(registry).publish(skillDirectory, SkillRef.parse(ref), Map.of());
+        new SkillPublisher(registry, new TestConsole()).publish(skillDirectory, ContainerRef.parse(ref), List.of(), Map.of(), null);
         return ref;
     }
 

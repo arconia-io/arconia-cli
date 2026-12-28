@@ -1,6 +1,7 @@
 package io.arconia.cli.skills;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -8,584 +9,325 @@ import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.util.Assert;
+import org.springframework.util.StringUtils;
 
 import land.oras.ContainerRef;
+import land.oras.Index;
 import land.oras.Registry;
+import land.oras.exception.OrasException;
 
+import io.arconia.cli.artifact.ArtifactRegistry;
+import io.arconia.cli.core.CliConsole;
+import io.arconia.cli.core.CliException;
+import io.arconia.cli.skills.SkillCollectionRegistry.CollectionEntry;
 import io.arconia.cli.utils.OciUtils;
 import io.arconia.cli.utils.SemverUtils;
 
 /**
- * Manages the lifecycle of registered skill collections: registration, fetching,
- * caching, update checking, removal, and skill resolution.
+ * Manages the skill collections registered on this machine: the registry listing them
+ * and the local copy of each collection.
  * <p>
- * This class is the single facade for all collection operations. The CLI command
- * layer interacts with collections exclusively through this service, without
- * knowledge of how collection data is cached, stored, or fetched from the registry.
+ * The local copy of a collection is used for a day. After that it is fetched again
+ * the next time the collection is needed; if that fails, the local copy is still used.
  */
 public final class SkillCollectionService {
 
+    static final Duration LOCAL_COPY_LIFETIME = Duration.ofHours(24);
+
+    private static final List<String> SKILL_TABLE_HEADERS = List.of("NAME", "VERSION", "DESCRIPTION");
+
     private final Registry registry;
+    private final CliConsole console;
 
-    /**
-     * Creates a new collection service.
-     *
-     * @param registry the ORAS registry client
-     */
-    public SkillCollectionService(Registry registry) {
+    public SkillCollectionService(Registry registry, CliConsole console) {
         Assert.notNull(registry, "registry cannot be null");
+        Assert.notNull(console, "console cannot be null");
         this.registry = registry;
-    }
-
-    // ---- Collection view model ----
-
-    /**
-     * A unified view of a collection's contents, abstracting over whether
-     * the data came from a live registry fetch or the local cache.
-     *
-     * @param collectionName the collection name or alias
-     * @param collectionVersion the collection version (may be {@code null})
-     * @param description the collection description (may be {@code null})
-     * @param skills the list of skill summaries
-     */
-    public record CollectionView(
-        String collectionName,
-        @Nullable String collectionVersion,
-        @Nullable String description,
-        List<SkillSummary> skills
-    ) {
-        public CollectionView {
-            Assert.hasText(collectionName, "collectionName cannot be null or empty");
-            Assert.notNull(skills, "skills cannot be null");
-        }
+        this.console = console;
     }
 
     /**
-     * A summary of a single skill within a collection, exposing only the
-     * information needed by the command layer.
-     *
-     * @param name the skill name
-     * @param version the skill version (may be {@code null})
-     * @param description the skill description (may be {@code null})
-     * @param ref the canonical OCI reference (may be {@code null})
-     * @param digest the manifest digest (may be {@code null})
+     * A skill found in a registered collection.
      */
-    public record SkillSummary(
-        String name,
-        @Nullable String version,
-        @Nullable String description,
-        @Nullable String ref,
-        @Nullable String digest
-    ) {
-        public SkillSummary {
-            Assert.hasText(name, "name cannot be null or empty");
-        }
-    }
+    public record SkillMatch(String collectionName, SkillCollection.Skill skill) {}
 
-    // ---- Collection registration ----
+    private record Fetched(CollectionEntry entry, SkillCollection collection) {}
 
     /**
-     * A summary of a registered collection entry, exposing only what the
-     * command layer needs for display.
-     *
-     * @param name the collection alias
-     * @param ref the OCI reference
+     * Registers a collection, replacing the one registered with the same name.
      */
-    public record RegisteredCollection(
-        String name,
-        String ref
-    ) {
-        public RegisteredCollection {
-            Assert.hasText(name, "name cannot be null or empty");
-            Assert.hasText(ref, "ref cannot be null or empty");
-        }
-    }
-
-    /**
-     * Registers a collection by fetching its contents from the OCI registry,
-     * caching them locally, and saving the registry entry with full metadata.
-     * <p>
-     * This is an atomic operation: the collection is only registered if the fetch
-     * succeeds. If the OCI reference cannot be resolved, no registry entry is
-     * created and an exception is thrown.
-     *
-     * @param collectionName the alias for the collection
-     * @param collectionRef the OCI reference for the collection
-     * @return {@code true} if a collection with that name was already registered (update),
-     *         {@code false} for a new registration
-     * @throws IOException if the collection cannot be fetched, cached, or saved
-     */
-    public boolean addCollection(String collectionName, String collectionRef) throws IOException {
+    public void addCollection(String collectionName, String collectionRef) throws IOException {
         Assert.hasText(collectionName, "collectionName cannot be null or empty");
         Assert.hasText(collectionRef, "collectionRef cannot be null or empty");
 
-        SkillCollectionRegistry collectionRegistry = SkillCollectionRegistry.load();
-        boolean existed = collectionRegistry.findCollection(collectionName) != null;
+        SkillCollectionRegistry collections = SkillCollectionRegistry.load();
+        boolean existed = collections.find(collectionName) != null;
+        Fetched fetched = fetch(collectionName, collectionRef);
+        collections.with(fetched.entry()).save();
 
-        // Fetch from registry first — fail fast if the ref is invalid
-        SkillCollectionReader reader = new SkillCollectionReader(registry);
-        SkillCollectionReader.CollectionInfo info = reader.read(collectionRef);
-
-        // Cache the collection contents
-        SkillCollectionCache.CachedCollection cached = SkillCollectionCache.fromCollectionInfo(info);
-        SkillCollectionCache.save(collectionName, cached);
-
-        // Extract digest from the already-fetched index
-        String digest = info.index().getDescriptor().getDigest();
-        String now = Instant.now().toString();
-
-        // Register with full metadata (ref + digest + lastFetchedAt) in one write
-        collectionRegistry = collectionRegistry.addCollection(
-            new SkillCollectionRegistry.CollectionEntry(collectionName, collectionRef, digest, now));
-        collectionRegistry.save();
-
-        return existed;
+        console.info("%s collection '%s' (%s)".formatted(existed ? "Updated" : "Registered", collectionName, collectionRef));
+        console.info("Skills: %d".formatted(fetched.collection().skills().size()));
+        console.verbose("Config: %s".formatted(SkillCollectionRegistry.registryPath()));
+        console.verbose("Cache: %s".formatted(SkillCollectionCache.cacheFile(collectionName)));
     }
 
-    /**
-     * Removes a registered collection and cleans up its cache.
-     *
-     * @param collectionName the collection alias to remove
-     * @return the removed collection's summary, or {@code null} if no collection with that name existed
-     * @throws IOException if the removal cannot be saved
-     */
-    @Nullable
-    public RegisteredCollection removeCollection(String collectionName) throws IOException {
+    public void removeCollection(String collectionName) throws IOException {
         Assert.hasText(collectionName, "collectionName cannot be null or empty");
 
-        SkillCollectionRegistry collectionRegistry = SkillCollectionRegistry.load();
-        SkillCollectionRegistry.CollectionEntry existing = collectionRegistry.findCollection(collectionName);
-
-        if (existing == null) {
-            return null;
-        }
-
-        collectionRegistry = collectionRegistry.removeCollection(collectionName);
-        collectionRegistry.save();
-
+        SkillCollectionRegistry collections = SkillCollectionRegistry.load();
+        CollectionEntry entry = require(collections, collectionName);
         SkillCollectionCache.delete(collectionName);
+        collections.without(collectionName).save();
 
-        return new RegisteredCollection(existing.name(), existing.ref());
+        console.info("Removed collection '%s' (%s).".formatted(entry.name(), entry.ref()));
     }
 
     /**
-     * Returns all registered collections.
-     *
-     * @return the list of registered collection summaries
-     * @throws IOException if the registry cannot be read
+     * Fetches the given collection again. A collection registered with a version moves to the newest stable version.
      */
-    public List<RegisteredCollection> listRegisteredCollections() throws IOException {
-        SkillCollectionRegistry collectionRegistry = SkillCollectionRegistry.load();
-        return collectionRegistry.collections().stream()
-            .map(e -> new RegisteredCollection(e.name(), e.ref()))
-            .toList();
-    }
-
-    /**
-     * Returns the file system paths for verbose diagnostics.
-     *
-     * @param collectionName the collection alias
-     * @return a record containing the config and cache file paths
-     */
-    public CollectionPaths getCollectionPaths(String collectionName) {
-        return new CollectionPaths(
-            SkillCollectionRegistry.registryPath().toString(),
-            SkillCollectionCache.cacheFile(collectionName).toString()
-        );
-    }
-
-    /**
-     * File system paths for collection configuration and cache files.
-     *
-     * @param configPath the path to the collection registry config file
-     * @param cachePath the path to the cached collection file
-     */
-    public record CollectionPaths(String configPath, String cachePath) {}
-
-    // ---- Fetching and caching ----
-
-    /**
-     * Fetches a collection from the OCI registry and caches it locally.
-     * Also updates the {@code lastFetchedAt} timestamp and digest in the collection registry.
-     *
-     * @param collectionName the collection alias
-     * @param collectionRef the OCI reference for the collection
-     * @throws IOException if the collection cannot be fetched or cached
-     */
-    public void fetchAndCache(String collectionName, String collectionRef) throws IOException {
-        Assert.hasText(collectionName, "collectionName cannot be null or empty");
-        Assert.hasText(collectionRef, "collectionRef cannot be null or empty");
-
-        SkillCollectionReader reader = new SkillCollectionReader(registry);
-        SkillCollectionReader.CollectionInfo info = reader.read(collectionRef);
-
-        // Cache the collection contents
-        SkillCollectionCache.CachedCollection cached = SkillCollectionCache.fromCollectionInfo(info);
-        SkillCollectionCache.save(collectionName, cached);
-
-        // Extract the digest from the already-fetched index (avoids a duplicate registry call)
-        String digest = info.index().getDescriptor().getDigest();
-
-        // Update the digest and lastFetchedAt timestamp in the collection registry
-        String now = Instant.now().toString();
-        SkillCollectionRegistry collectionRegistry = SkillCollectionRegistry.load();
-        SkillCollectionRegistry.CollectionEntry existing = collectionRegistry.findCollection(collectionName);
-        if (existing != null) {
-            SkillCollectionRegistry.CollectionEntry updated = existing.mutate()
-                .digest(digest)
-                .lastFetchedAt(now)
-                .build();
-            collectionRegistry = collectionRegistry.addCollection(updated);
-            collectionRegistry.save();
-        }
-    }
-
-    /**
-     * Fetches a collection directly from the registry (no caching).
-     * Used for ad-hoc {@code --ref} queries.
-     *
-     * @param collectionRef the OCI reference for the collection
-     * @return the collection view
-     */
-    public CollectionView fetchCollectionFromRef(String collectionRef) {
-        Assert.hasText(collectionRef, "collectionRef cannot be null or empty");
-
-        SkillCollectionReader reader = new SkillCollectionReader(registry);
-        SkillCollectionReader.CollectionInfo info = reader.read(collectionRef);
-
-        return toCollectionView(
-            info.collectionName() != null ? info.collectionName() : collectionRef,
-            info.collectionVersion(),
-            info.description(),
-            info.skills().stream()
-                .map(s -> new SkillSummary(s.name(), s.version(), s.description(), s.ref(), s.digest()))
-                .toList()
-        );
-    }
-
-    /**
-     * The result of attempting to get a registered collection's contents.
-     */
-    public sealed interface CollectionFetchResult {
-
-        /**
-         * The collection was successfully loaded (from cache or fresh fetch).
-         *
-         * @param view the collection view
-         * @param source describes where the data came from (e.g., "cache", "fresh fetch")
-         */
-        record Success(CollectionView view, String source) implements CollectionFetchResult {}
-
-        /**
-         * The collection could not be loaded at all.
-         *
-         * @param errorMessage the error description
-         */
-        record Failure(String errorMessage) implements CollectionFetchResult {}
-    }
-
-    /**
-     * Gets the contents of a registered collection, using the cache with
-     * staleness-aware refresh logic.
-     * <p>
-     * Resolution order:
-     * <ol>
-     *   <li>If a fresh cache exists, return it immediately</li>
-     *   <li>If the cache is stale, attempt a refresh; on failure, return stale data</li>
-     *   <li>If no cache exists, fetch from the registry</li>
-     * </ol>
-     *
-     * @param collectionName the collection alias
-     * @return the fetch result
-     * @throws IOException if the collection is not registered
-     */
-    public CollectionFetchResult getRegisteredCollection(String collectionName) throws IOException {
+    public void updateCollection(String collectionName) throws IOException {
         Assert.hasText(collectionName, "collectionName cannot be null or empty");
 
-        SkillCollectionRegistry collectionRegistry = SkillCollectionRegistry.load();
-        SkillCollectionRegistry.CollectionEntry entry = collectionRegistry.findCollection(collectionName);
+        SkillCollectionRegistry collections = SkillCollectionRegistry.load();
+        collections.with(update(require(collections, collectionName))).save();
+    }
 
-        if (entry == null) {
-            throw new IllegalArgumentException(
-                "No collection named '%s' is registered. Run 'arconia skills collection add' to register it.".formatted(collectionName));
+    /**
+     * Fetches every registered collection again. A collection that cannot be updated does not stop the others.
+     */
+    public void updateAllCollections() throws IOException {
+        SkillCollectionRegistry collections = SkillCollectionRegistry.load();
+        if (collections.collections().isEmpty()) {
+            console.info("No collections registered. Run 'arconia skills collection add' to register one.");
+            return;
         }
 
-        // Try the cache first
-        SkillCollectionCache.CachedCollection cached = SkillCollectionCache.load(collectionName);
-
-        if (cached != null) {
-            // Check if the cache is still fresh
-            if (SkillCollectionCache.isFresh(entry.lastFetchedAt(), SkillCollectionCache.DEFAULT_TTL)) {
-                return new CollectionFetchResult.Success(
-                    toCollectionViewFromCache(collectionName, cached),
-                    "cache (fetched %s)".formatted(entry.lastFetchedAt()));
-            }
-
-            // Cache is stale — attempt a refresh, fall back to stale data on failure
-            SkillCollectionCache.CachedCollection staleCache = cached;
+        List<String> failed = new ArrayList<>();
+        for (CollectionEntry entry : collections.collections()) {
             try {
-                fetchAndCache(collectionName, entry.ref());
-                cached = SkillCollectionCache.load(collectionName);
+                collections = collections.with(update(entry));
             }
-            catch (Exception e) {
-                // Refresh failed — return stale data
-                return new CollectionFetchResult.Success(
-                    toCollectionViewFromCache(collectionName, staleCache),
-                    "stale cache (refresh failed: %s)".formatted(e.getMessage()));
+            catch (IOException | RuntimeException ex) {
+                console.warn("Cannot update collection '%s': %s".formatted(entry.name(), ex.getMessage()));
+                failed.add(entry.name());
             }
-
-            // Return refreshed data, or fall back to stale data if reload failed
-            if (cached != null) {
-                return new CollectionFetchResult.Success(
-                    toCollectionViewFromCache(collectionName, cached),
-                    "refreshed");
-            }
-            return new CollectionFetchResult.Success(
-                toCollectionViewFromCache(collectionName, staleCache),
-                "stale cache (reload failed after refresh)");
         }
+        collections.save();
 
-        // No cache yet — perform initial fetch
-        try {
-            fetchAndCache(collectionName, entry.ref());
-
-            cached = SkillCollectionCache.load(collectionName);
-            if (cached != null) {
-                return new CollectionFetchResult.Success(
-                    toCollectionViewFromCache(collectionName, cached),
-                    "initial fetch");
-            }
-            return new CollectionFetchResult.Failure("Fetch succeeded but cache could not be loaded.");
-        }
-        catch (Exception e) {
-            return new CollectionFetchResult.Failure(
-                "Failed to fetch collection '%s' and no cached data available: %s".formatted(collectionName, e.getMessage()));
+        if (!failed.isEmpty()) {
+            throw new CliException("Could not update %d of %d collections: %s".formatted(
+                    failed.size(), collections.collections().size(), String.join(", ", failed)));
         }
     }
 
-    // ---- Update checking ----
-
     /**
-     * The result of checking a collection for updates.
+     * Prints the skills of the collection at the given reference, registered or not.
      */
-    public sealed interface CollectionUpdateResult {
-
-        /**
-         * The collection is already up to date.
-         *
-         * @param name the collection name
-         * @param tag the current tag
-         */
-        record UpToDate(String name, String tag) implements CollectionUpdateResult {}
-
-        /**
-         * A newer semver version is available.
-         *
-         * @param name the collection name
-         * @param currentTag the currently registered tag
-         * @param newestTag the tag to update to
-         * @param newestRef the full OCI reference for the update
-         */
-        record NewVersionAvailable(String name, String currentTag, String newestTag, String newestRef) implements CollectionUpdateResult {}
-
-        /**
-         * The digest has changed for the same tag (mutable tag refresh).
-         *
-         * @param name the collection name
-         * @param tag the current tag
-         * @param ref the OCI reference
-         */
-        record DigestChanged(String name, String tag, String ref) implements CollectionUpdateResult {}
+    public void listCollectionFromRef(String collectionRef) throws IOException {
+        Assert.hasText(collectionRef, "collectionRef cannot be null or empty");
+        print(SkillCollection.fromIndex(fetchIndex(collectionRef), collectionRef));
     }
 
     /**
-     * Checks whether an update is available for a registered collection.
-     *
-     * @param collectionName the collection alias
-     * @return the result of the update check
-     * @throws IOException if the registry cannot be read
-     * @throws IllegalArgumentException if the collection is not registered
+     * Prints the skills of the given registered collection.
      */
-    public CollectionUpdateResult checkForUpdate(String collectionName) throws IOException {
+    public void listCollection(String collectionName) throws IOException {
         Assert.hasText(collectionName, "collectionName cannot be null or empty");
 
-        SkillCollectionRegistry collectionRegistry = SkillCollectionRegistry.load();
-        SkillCollectionRegistry.CollectionEntry entry = collectionRegistry.findCollection(collectionName);
-
-        if (entry == null) {
-            throw new IllegalArgumentException(
-                "No collection named '%s' is registered.".formatted(collectionName));
-        }
-
-        return checkForUpdate(entry);
+        SkillCollectionRegistry collections = SkillCollectionRegistry.load();
+        Fetched current = current(require(collections, collectionName));
+        saveIfChanged(collections, collections.with(current.entry()));
+        print(current.collection());
     }
 
     /**
-     * Applies a collection update: updates the registry ref if the tag changed, then re-fetches and caches.
-     *
-     * @param collectionName the collection alias
-     * @param newestRef the new OCI reference (may be the same as current for digest-only changes)
-     * @throws IOException if the update cannot be applied
+     * Prints the skills of every registered collection.
      */
-    public void applyUpdate(String collectionName, String newestRef) throws IOException {
-        Assert.hasText(collectionName, "collectionName cannot be null or empty");
-        Assert.hasText(newestRef, "newestRef cannot be null or empty");
-
-        SkillCollectionRegistry collectionRegistry = SkillCollectionRegistry.load();
-        SkillCollectionRegistry.CollectionEntry entry = collectionRegistry.findCollection(collectionName);
-
-        if (entry != null && !newestRef.equals(entry.ref())) {
-            collectionRegistry = collectionRegistry.addCollection(
-                new SkillCollectionRegistry.CollectionEntry(collectionName, newestRef, null, null));
-            collectionRegistry.save();
+    public void listAllCollections() throws IOException {
+        SkillCollectionRegistry collections = SkillCollectionRegistry.load();
+        if (collections.collections().isEmpty()) {
+            console.info("No collections registered. Run 'arconia skills collection add' to register one,",
+                    "or 'arconia skills collection list --ref <ref>' to list the skills of a specific collection.");
+            return;
         }
 
-        fetchAndCache(collectionName, newestRef);
-    }
+        SkillCollectionRegistry updated = collections;
+        List<String> failed = new ArrayList<>();
+        for (CollectionEntry entry : collections.collections()) {
+            try {
+                Fetched current = current(entry);
+                updated = updated.with(current.entry());
+                print(current.collection());
+            }
+            catch (IOException | RuntimeException ex) {
+                console.warn("Cannot list collection '%s' (%s): %s".formatted(entry.name(), entry.ref(), ex.getMessage()));
+                failed.add(entry.name());
+            }
+            console.newLine();
+        }
+        saveIfChanged(collections, updated);
 
-    // ---- Skill resolution from collections ----
-
-    /**
-     * A match of a skill name to a specific collection.
-     *
-     * @param collectionName the name of the collection where the skill was found
-     * @param skill the resolved skill summary
-     */
-    public record CollectionSkillMatch(String collectionName, SkillSummary skill) {
-        public CollectionSkillMatch {
-            Assert.hasText(collectionName, "collectionName cannot be null or empty");
-            Assert.notNull(skill, "skill cannot be null");
+        if (!failed.isEmpty()) {
+            throw new CliException("Could not list %d of %d collections: %s".formatted(
+                    failed.size(), collections.collections().size(), String.join(", ", failed)));
         }
     }
 
     /**
-     * Resolves a skill name from registered collections.
-     * <p>
-     * Searches the specified collection (or all registered collections if none specified)
-     * for a skill with the given name.
+     * Finds a skill by name in the given registered collection, or in all of them.
      *
-     * @param skillName the skill name to look up
-     * @param collectionAlias the specific collection to search, or {@code null} to search all
-     * @return the resolved skill match
-     * @throws IOException if collections cannot be loaded
-     * @throws IllegalArgumentException if the skill is not found or found in multiple collections
+     * @throws CliException if the skill is not found, or found in several collections
      */
-    public CollectionSkillMatch resolveSkillFromCollection(String skillName, String collectionAlias) throws IOException {
+    public SkillMatch findSkill(String skillName, @Nullable String collectionName) throws IOException {
         Assert.hasText(skillName, "skillName cannot be null or empty");
 
-        SkillCollectionRegistry collectionRegistry = SkillCollectionRegistry.load();
-
-        // Determine which collections to search
-        List<SkillCollectionRegistry.CollectionEntry> toSearch;
-        if (collectionAlias != null && !collectionAlias.isBlank()) {
-            SkillCollectionRegistry.CollectionEntry entry = collectionRegistry.findCollection(collectionAlias);
-            if (entry == null) {
-                throw new IllegalArgumentException(
-                    "No collection named '%s' is registered. Run 'arconia skills collection add' to register it.".formatted(collectionAlias));
-            }
-            toSearch = List.of(entry);
-        }
-        else {
-            toSearch = collectionRegistry.collections();
-            if (toSearch.isEmpty()) {
-                throw new IllegalArgumentException(
-                    "No collections registered. Run 'arconia skills collection add' to register one, or use --ref for a direct OCI reference.");
-            }
+        SkillCollectionRegistry collections = SkillCollectionRegistry.load();
+        List<CollectionEntry> toSearch = StringUtils.hasText(collectionName)
+                ? List.of(require(collections, collectionName))
+                : collections.collections();
+        if (toSearch.isEmpty()) {
+            throw new CliException("No collections registered. Run 'arconia skills collection add' to register one, or use --ref for a direct OCI reference.");
         }
 
-        // Search for the skill in collection caches
-        List<CollectionSkillMatch> matches = new ArrayList<>();
-        for (SkillCollectionRegistry.CollectionEntry collectionEntry : toSearch) {
-            SkillCollectionCache.CachedCollection cached = SkillCollectionCache.load(collectionEntry.name());
-            if (cached == null) {
+        SkillCollectionRegistry updated = collections;
+        List<SkillMatch> matches = new ArrayList<>();
+        for (CollectionEntry entry : toSearch) {
+            Fetched current;
+            try {
+                current = current(entry);
+            }
+            catch (IOException | RuntimeException ex) {
+                console.warn("Cannot read collection '%s' (%s): %s".formatted(entry.name(), entry.ref(), ex.getMessage()));
                 continue;
             }
-            SkillCollectionCache.CachedSkill skill = SkillCollectionCache.findSkill(cached, skillName);
+            updated = updated.with(current.entry());
+            SkillCollection.Skill skill = current.collection().find(skillName);
             if (skill != null) {
-                matches.add(new CollectionSkillMatch(collectionEntry.name(), toSkillSummary(skill)));
+                matches.add(new SkillMatch(entry.name(), skill));
             }
         }
+        saveIfChanged(collections, updated);
 
         if (matches.isEmpty()) {
-            throw new IllegalArgumentException(
-                "Skill '%s' not found in any registered collection. Run 'arconia skills collection list' to see the available skills.".formatted(skillName));
+            throw new CliException("Skill '%s' not found in %s. Run 'arconia skills collection list' to see the available skills.".formatted(
+                    skillName, StringUtils.hasText(collectionName) ? "collection '%s'".formatted(collectionName) : "any registered collection"));
         }
-
-        if (matches.size() > 1 && (collectionAlias == null || collectionAlias.isBlank())) {
-            String collectionNames = matches.stream()
-                .map(CollectionSkillMatch::collectionName)
-                .reduce((a, b) -> a + ", " + b)
-                .orElse("");
-            throw new IllegalArgumentException(
-                "Skill '%s' found in multiple collections: %s. Use --collection <alias> to disambiguate.".formatted(
-                    skillName, collectionNames));
+        if (matches.size() > 1) {
+            throw new CliException("Skill '%s' found in multiple collections: %s. Use --collection <alias> to choose one.".formatted(
+                    skillName, String.join(", ", matches.stream().map(SkillMatch::collectionName).toList())));
         }
-
         return matches.getFirst();
     }
 
-    // ---- Internal helpers ----
-
     /**
-     * Checks whether an update is available for the given collection entry.
+     * Returns the collection with its local copy, fetching it again if there is none or it is older than a day.
+     * If it cannot be fetched, an existing local copy is used.
      */
-    private CollectionUpdateResult checkForUpdate(SkillCollectionRegistry.CollectionEntry entry) {
-        ContainerRef containerRef = ContainerRef.parse(entry.ref());
-        String currentTag = containerRef.getTag() != null ? containerRef.getTag() : "latest";
+    private Fetched current(CollectionEntry entry) throws IOException {
+        SkillCollection localCopy = SkillCollectionCache.load(entry.name());
+        boolean fresh = entry.lastFetchedAt() != null && Instant.now().isBefore(entry.lastFetchedAt().plus(LOCAL_COPY_LIFETIME));
+        if (localCopy != null && fresh) {
+            console.verbose("Using the local copy of collection '%s' (fetched %s).".formatted(entry.name(), entry.lastFetchedAt()));
+            return new Fetched(entry, localCopy);
+        }
+        try {
+            return fetch(entry.name(), entry.ref());
+        }
+        catch (IOException | RuntimeException ex) {
+            if (localCopy == null) {
+                throw ex;
+            }
+            console.warn("Cannot refresh collection '%s', using its local copy%s: %s".formatted(entry.name(),
+                    entry.lastFetchedAt() != null ? " from %s".formatted(entry.lastFetchedAt()) : "", ex.getMessage()));
+            return new Fetched(entry, localCopy);
+        }
+    }
 
-        String repoBase = extractRepoBase(entry.ref());
+    private CollectionEntry update(CollectionEntry entry) throws IOException {
+        // A reference with a digest is fixed. Otherwise, a collection registered with a version moves to
+        // the newest stable version, and one registered with another tag (e.g. 'latest') follows that tag.
+        ContainerRef currentRef = ContainerRef.parse(entry.ref());
+        String currentTag = StringUtils.hasText(currentRef.getTag()) ? currentRef.getTag() : OciUtils.DEFAULT_TAG;
+        String newRef = entry.ref();
+        Optional<String> newerVersion = Optional.empty();
+        if (!StringUtils.hasText(currentRef.getDigest())) {
+            newerVersion = SemverUtils.findNewerVersion(currentTag, registry.getTags(currentRef).tags());
+            if (newerVersion.isPresent()) {
+                newRef = "%s/%s:%s".formatted(currentRef.getRegistry(), currentRef.getFullRepository(), newerVersion.get());
+            }
+        }
 
-        // 1. List all tags
-        List<String> allTags = registry.getTags(containerRef).tags();
+        // The registry is saved by the caller, after the collection was fetched.
+        CollectionEntry updated = fetch(entry.name(), newRef).entry();
 
-        // 2. Move to a newer stable version, if there is one
-        Optional<String> newerVersion = SemverUtils.findNewerVersion(currentTag, allTags);
         if (newerVersion.isPresent()) {
-            String newestRef = "%s:%s".formatted(repoBase, newerVersion.get());
-            return new CollectionUpdateResult.NewVersionAvailable(entry.name(), currentTag, newerVersion.get(), newestRef);
+            console.info("Collection '%s' updated from %s to %s.".formatted(entry.name(), currentTag, newerVersion.get()));
         }
-
-        // 3. Otherwise stay on the current tag, and refresh the content if the tag points to something new
-        String remoteDigest = registry.getIndex(containerRef).getDescriptor().getDigest();
-
-        if (entry.digest() != null && entry.digest().equals(remoteDigest)) {
-            return new CollectionUpdateResult.UpToDate(entry.name(), currentTag);
+        else if (updated.digest() != null && updated.digest().equals(entry.digest())) {
+            console.info("Collection '%s' (%s) is up to date.".formatted(entry.name(), currentTag));
         }
-
-        return new CollectionUpdateResult.DigestChanged(entry.name(), currentTag, entry.ref());
+        else {
+            console.info("Collection '%s' (%s) refreshed.".formatted(entry.name(), currentTag));
+        }
+        return updated;
     }
 
-    /**
-     * Converts a cached collection into a {@link CollectionView}.
-     */
-    private CollectionView toCollectionViewFromCache(String collectionName, SkillCollectionCache.CachedCollection cached) {
-        List<SkillSummary> skills = cached.skills().stream()
-            .map(this::toSkillSummary)
-            .toList();
-        return new CollectionView(collectionName, cached.collectionVersion(), cached.description(), skills);
+    private Fetched fetch(String collectionName, String collectionRef) throws IOException {
+        Index index = fetchIndex(collectionRef);
+        SkillCollection collection = SkillCollection.fromIndex(index, collectionName);
+        SkillCollectionCache.save(collectionName, collection);
+        return new Fetched(new CollectionEntry(collectionName, collectionRef, index.getDescriptor().getDigest(), Instant.now()), collection);
     }
 
-    /**
-     * Creates a {@link CollectionView} from individual fields.
-     */
-    private CollectionView toCollectionView(String name, @Nullable String version,
-                                       @Nullable String description, List<SkillSummary> skills) {
-        return new CollectionView(name, version, description, skills);
+    private Index fetchIndex(String collectionRef) {
+        Index index;
+        try {
+            index = registry.getIndex(ContainerRef.parse(collectionRef));
+        }
+        catch (OrasException ex) {
+            // Without an HTTP status, the registry answered with something that is not an index (e.g. a skill).
+            if ((ex.getStatusCode() == null || ex.getStatusCode() <= 0) && !ArtifactRegistry.isConnectionFailure(ex)) {
+                throw new CliException("Cannot read '%s' as a skills collection: %s".formatted(collectionRef, ex.getMessage()), ex);
+            }
+            throw ex;
+        }
+        if (!SkillMediaTypes.COLLECTION_ARTIFACT_TYPE.equals(index.getArtifactTypeAsString())) {
+            throw new CliException("'%s' is not a skills collection.".formatted(collectionRef));
+        }
+        return index;
     }
 
-    /**
-     * Converts a {@link SkillCollectionCache.CachedSkill} to a {@link SkillSummary}.
-     */
-    private SkillSummary toSkillSummary(SkillCollectionCache.CachedSkill cached) {
-        return new SkillSummary(cached.name(), cached.version(), cached.description(), cached.ref(), cached.digest());
+    private void print(SkillCollection collection) {
+        console.info(collection.collectionVersion() != null
+                ? "%s (v%s)".formatted(collection.collectionName(), collection.collectionVersion())
+                : collection.collectionName());
+        if (StringUtils.hasText(collection.description())) {
+            console.info("   %s".formatted(collection.description()));
+        }
+        console.newLine();
+        if (collection.skills().isEmpty()) {
+            console.info("   No skills found in this collection.");
+            return;
+        }
+        console.table(SKILL_TABLE_HEADERS, collection.skills().stream()
+                .map(skill -> List.of(skill.name(),
+                        skill.version() != null ? skill.version() : "",
+                        skill.description() != null ? skill.description() : ""))
+                .toList(), 3);
     }
 
-    /**
-     * Extracts the base repository reference (everything before the tag) from an OCI reference string.
-     * Delegates to {@link OciUtils#extractRepoBase(String)}.
-     */
-    static String extractRepoBase(String ref) {
-        return OciUtils.extractRepoBase(ref);
+    private static void saveIfChanged(SkillCollectionRegistry before, SkillCollectionRegistry after) throws IOException {
+        if (!after.equals(before)) {
+            after.save();
+        }
+    }
+
+    private static CollectionEntry require(SkillCollectionRegistry collections, String collectionName) {
+        CollectionEntry entry = collections.find(collectionName);
+        if (entry == null) {
+            throw new CliException("No collection named '%s' is registered. Run 'arconia skills collection add' to register it.".formatted(collectionName));
+        }
+        return entry;
     }
 
 }

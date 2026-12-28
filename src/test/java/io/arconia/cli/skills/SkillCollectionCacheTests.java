@@ -3,10 +3,10 @@ package io.arconia.cli.skills;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -18,161 +18,75 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class SkillCollectionCacheTests {
 
-    @Test
-    void cacheDirIsConfigured() {
-        Path dir = SkillCollectionCache.cacheDir();
+    @TempDir
+    Path tempDir;
 
-        assertThat(dir.toString()).contains("arconia");
-        assertThat(dir.toString()).contains("skills");
+    private static final SkillCollection COLLECTION = new SkillCollection("acme", "1.0.0", "The Acme skills", List.of(
+            new SkillCollection.Skill("pull-request", "1.2.0", "Creates pull requests", "ghcr.io/org/skills/pull-request:1.2.0", "sha256:1")));
+
+    @BeforeEach
+    void setUp() {
+        System.setProperty("arconia.cache.home", tempDir.toString());
+    }
+
+    @AfterEach
+    void tearDown() {
+        System.clearProperty("arconia.cache.home");
     }
 
     @Test
-    void cacheFileResolvesCorrectly() {
-        Path file = SkillCollectionCache.cacheFile("my-collection");
-
-        assertThat(file.getFileName().toString()).isEqualTo("my-collection.json");
-        assertThat(file.getParent()).isEqualTo(SkillCollectionCache.cacheDir());
+    void cacheFileIsInTheSkillsCacheDirectory() {
+        assertThat(SkillCollectionCache.cacheFile("acme")).isEqualTo(tempDir.resolve("skills").resolve("acme.json"));
     }
 
     @Test
-    void loadReturnsNullWhenNotCached() throws IOException {
-        // Use a name that's very unlikely to exist
-        assertThat(SkillCollectionCache.load("nonexistent-test-collection-xyz")).isNull();
+    void cacheFileRejectsNamesThatAreNotSimple() {
+        assertThatThrownBy(() -> SkillCollectionCache.cacheFile("../acme")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> SkillCollectionCache.cacheFile(" ")).hasMessageContaining("collectionName cannot be null or empty");
     }
 
     @Test
-    void saveAndLoadRoundTrip(@TempDir Path tempDir) throws IOException {
-        // Manually save to a temp location and reload via Jackson
-        Path cacheFile = tempDir.resolve("test-collection.json");
-
-        SkillCollectionCache.CachedCollection collection = new SkillCollectionCache.CachedCollection(
-            "test-collection",
-            "1.0.0",
-            "A test collection",
-            List.of(
-                new SkillCollectionCache.CachedSkill("skill-a", "1.2.0", "Skill A description",
-                    "ghcr.io/org/skills/skill-a:1.2.0", "sha256:aaa"),
-                new SkillCollectionCache.CachedSkill("skill-b", "2.0.1", "Skill B description",
-                    "ghcr.io/org/skills/skill-b:2.0.1", "sha256:bbb")
-            )
-        );
-
-        // Serialize and write manually
-        var mapper = new tools.jackson.databind.json.JsonMapper();
-        String json = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(collection);
-        Files.writeString(cacheFile, json);
-
-        // Read back
-        String readJson = Files.readString(cacheFile);
-        SkillCollectionCache.CachedCollection loaded = mapper.readValue(readJson, SkillCollectionCache.CachedCollection.class);
-
-        assertThat(loaded.collectionName()).isEqualTo("test-collection");
-        assertThat(loaded.collectionVersion()).isEqualTo("1.0.0");
-        assertThat(loaded.description()).isEqualTo("A test collection");
-        assertThat(loaded.skills()).hasSize(2);
-        assertThat(loaded.skills().get(0).name()).isEqualTo("skill-a");
-        assertThat(loaded.skills().get(0).ref()).isEqualTo("ghcr.io/org/skills/skill-a:1.2.0");
-        assertThat(loaded.skills().get(1).name()).isEqualTo("skill-b");
+    void loadReturnsNullWhenThereIsNoLocalCopy() throws IOException {
+        assertThat(SkillCollectionCache.load("acme")).isNull();
     }
 
     @Test
-    void isFreshReturnsTrueWhenWithinTtl() {
-        String recentTimestamp = Instant.now().minusSeconds(60).toString();
+    void saveAndLoadRoundTrip() throws IOException {
+        SkillCollectionCache.save("acme", COLLECTION);
 
-        assertThat(SkillCollectionCache.isFresh(recentTimestamp, Duration.ofHours(1))).isTrue();
+        assertThat(SkillCollectionCache.load("acme")).isEqualTo(COLLECTION);
+        assertThat(Files.readString(SkillCollectionCache.cacheFile("acme"))).doesNotContain("installRef").endsWith("\n");
     }
 
     @Test
-    void isFreshReturnsFalseWhenExpired() {
-        String oldTimestamp = Instant.now().minus(Duration.ofHours(25)).toString();
+    void loadReadsTheFormatOfEarlierVersions() throws IOException {
+        Files.createDirectories(SkillCollectionCache.cacheFile("acme").getParent());
+        Files.writeString(SkillCollectionCache.cacheFile("acme"), """
+                {
+                  "collectionName" : "acme",
+                  "collectionVersion" : "1.0.0",
+                  "description" : "The Acme skills",
+                  "skills" : [ {
+                    "name" : "pull-request",
+                    "version" : "1.2.0",
+                    "description" : "Creates pull requests",
+                    "ref" : "ghcr.io/org/skills/pull-request:1.2.0",
+                    "digest" : "sha256:1"
+                  } ]
+                }
+                """);
 
-        assertThat(SkillCollectionCache.isFresh(oldTimestamp, Duration.ofHours(24))).isFalse();
+        assertThat(SkillCollectionCache.load("acme")).isEqualTo(COLLECTION);
     }
 
     @Test
-    void isFreshReturnsFalseForNullTimestamp() {
-        assertThat(SkillCollectionCache.isFresh(null, Duration.ofHours(24))).isFalse();
-    }
+    void deleteRemovesTheLocalCopy() throws IOException {
+        SkillCollectionCache.save("acme", COLLECTION);
 
-    @Test
-    void isFreshReturnsFalseForBlankTimestamp() {
-        assertThat(SkillCollectionCache.isFresh("", Duration.ofHours(24))).isFalse();
-    }
+        SkillCollectionCache.delete("acme");
+        SkillCollectionCache.delete("acme");
 
-    @Test
-    void isFreshReturnsFalseForInvalidTimestamp() {
-        assertThat(SkillCollectionCache.isFresh("not-a-timestamp", Duration.ofHours(24))).isFalse();
-    }
-
-    @Test
-    void findSkillReturnsMatchingSkill() {
-        SkillCollectionCache.CachedCollection collection = new SkillCollectionCache.CachedCollection(
-            "test", null, null,
-            List.of(
-                new SkillCollectionCache.CachedSkill("alpha", "1.0", null, "ref-a", null),
-                new SkillCollectionCache.CachedSkill("beta", "2.0", null, "ref-b", null)
-            )
-        );
-
-        SkillCollectionCache.CachedSkill found = SkillCollectionCache.findSkill(collection, "beta");
-
-        assertThat(found).isNotNull();
-        assertThat(found.name()).isEqualTo("beta");
-        assertThat(found.ref()).isEqualTo("ref-b");
-    }
-
-    @Test
-    void findSkillReturnsNullWhenNotFound() {
-        SkillCollectionCache.CachedCollection collection = new SkillCollectionCache.CachedCollection(
-            "test", null, null,
-            List.of(new SkillCollectionCache.CachedSkill("alpha", null, null, null, null))
-        );
-
-        assertThat(SkillCollectionCache.findSkill(collection, "nonexistent")).isNull();
-    }
-
-    @Test
-    void cachedCollectionRequiresName() {
-        assertThatThrownBy(() -> new SkillCollectionCache.CachedCollection("", null, null, List.of()))
-            .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void cachedSkillRequiresName() {
-        assertThatThrownBy(() -> new SkillCollectionCache.CachedSkill("", null, null, null, null))
-            .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void fromCollectionInfoConvertsCorrectly() {
-        // Build a minimal OCI Index for the CollectionInfo record
-        land.oras.Index index = land.oras.Index.fromJson("""
-            {
-              "schemaVersion": 2,
-              "mediaType": "application/vnd.oci.image.index.v1+json",
-              "manifests": []
-            }
-            """);
-
-        SkillCollectionReader.CollectionInfo info = new SkillCollectionReader.CollectionInfo(
-            "my-collection",
-            "2.0",
-            "My collection description",
-            List.of(
-                new SkillCollectionReader.CollectionSkillInfo("skill-x", "1.0.0", "Description X",
-                    "ghcr.io/org/skill-x:1.0.0", "sha256:xxx")
-            ),
-            index
-        );
-
-        SkillCollectionCache.CachedCollection cached = SkillCollectionCache.fromCollectionInfo(info);
-
-        assertThat(cached.collectionName()).isEqualTo("my-collection");
-        assertThat(cached.collectionVersion()).isEqualTo("2.0");
-        assertThat(cached.description()).isEqualTo("My collection description");
-        assertThat(cached.skills()).hasSize(1);
-        assertThat(cached.skills().getFirst().name()).isEqualTo("skill-x");
-        assertThat(cached.skills().getFirst().ref()).isEqualTo("ghcr.io/org/skill-x:1.0.0");
+        assertThat(SkillCollectionCache.load("acme")).isNull();
     }
 
 }

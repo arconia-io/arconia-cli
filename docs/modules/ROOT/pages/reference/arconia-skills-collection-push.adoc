@@ -32,7 +32,7 @@ Additional tag to apply to the collection (e.g. latest). Repeat the option or se
 Include the skills listed in a publish report file (from 'arconia skills push --output-report'). Uses 'publish-skills-report.json' when given without a value (use --from-report=<path> for a custom path)
 
 *--skill*=<skill>::
-OCI reference of a skill to include (e.g. ghcr.io/org/skills/pull-request:1.0.0). Repeat the option or separate values with commas
+OCI reference of a skill to include (e.g. ghcr.io/org/skills/pull-request:1.0.0), in addition to the ones of --from-report. Repeat the option or separate values with commas
 
 *--description*=<description>::
 A short description of the collection

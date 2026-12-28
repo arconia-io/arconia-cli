@@ -307,7 +307,7 @@ class SkillsCommandsTests {
                 "--path", directory.toString());
 
         assertThat(exitCode).isEqualTo(1);
-        assertThat(output.getErr()).contains("No skill directories found under");
+        assertThat(output.getErr()).contains("No skill found in the subdirectories of");
     }
 
     @Test
@@ -382,6 +382,30 @@ class SkillsCommandsTests {
                   ]
                 }
                 """);
+    }
+
+    @Test
+    void whenPushTagDiffersFromTagInRefThenUsageError(CapturedOutput output) {
+        int exitCode = ArconiaCliRunner.run("skills", "push", "--ref", "localhost:1/skills/pull-request:2.0.0", "--tag", "1.0.0", "--path", ".");
+
+        assertThat(exitCode).isEqualTo(2);
+        assertThat(output.getErr()).contains("has the tag '2.0.0', but --tag is '1.0.0'");
+    }
+
+    @Test
+    void whenPushAllWithTagInRefThenUsageError(CapturedOutput output) {
+        int exitCode = ArconiaCliRunner.run("skills", "push", "--all", "--ref", "localhost:1/skills:1.0.0", "--tag", "1.0.0", "--path", ".");
+
+        assertThat(exitCode).isEqualTo(2);
+        assertThat(output.getErr()).contains("--ref must not have a tag or a digest");
+    }
+
+    @Test
+    void whenPushTagIsNotAVersionThenUsageError(CapturedOutput output) {
+        int exitCode = ArconiaCliRunner.run("skills", "push", "--ref", "localhost:1/skills/pull-request", "--tag", "latest", "--path", ".");
+
+        assertThat(exitCode).isEqualTo(2);
+        assertThat(output.getErr()).contains("Tag 'latest' is not a valid semver version").doesNotContain("tag() method");
     }
 
 }

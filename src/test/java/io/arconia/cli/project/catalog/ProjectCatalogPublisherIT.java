@@ -170,7 +170,8 @@ class ProjectCatalogPublisherIT extends OciIntegrationTests {
 
         // The catalog itself is not a template.
         assertThatThrownBy(() -> publisher.publish(arguments("other-" + catalogName, Map.of(), null, List.of(catalogRef(catalogName) + ":1.0.0"), null)))
-                .isInstanceOf(RuntimeException.class);
+                .isInstanceOf(CliException.class)
+                .hasMessageContaining("is not a project template");
     }
 
     @Test

@@ -1,6 +1,5 @@
 package io.arconia.cli.command.skills;
 
-import java.io.IOException;
 
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.invocation.CommandInvocation;
@@ -12,9 +11,7 @@ import io.arconia.cli.artifact.ArtifactRegistry;
 import io.arconia.cli.command.BaseCommand;
 import io.arconia.cli.command.options.RegistryOptions;
 import io.arconia.cli.core.CliConsole;
-import io.arconia.cli.core.CliException;
 import io.arconia.cli.skills.SkillCollectionService;
-import io.arconia.cli.skills.SkillCollectionService.CollectionPaths;
 import io.arconia.cli.utils.IoUtils;
 
 /**
@@ -38,23 +35,9 @@ public class SkillsCollectionAddCommand extends BaseCommand {
     public RegistryOptions registryOptions;
 
     @Override
-    protected void run(CliConsole console, CommandInvocation invocation) {
+    protected void run(CliConsole console, CommandInvocation invocation) throws Exception {
         checkUsage(() -> IoUtils.requireSimpleName(collectionName, "collection name"));
-
-        console.info("Adding collection '%s'...".formatted(collectionName));
-
-        try {
-            var collectionService = new SkillCollectionService(ArtifactRegistry.create(registryOptions));
-            boolean existed = collectionService.addCollection(collectionName, collectionRef);
-            console.info("%s collection '%s' (%s)".formatted(existed ? "Updated" : "Registered", collectionName, collectionRef));
-
-            CollectionPaths paths = collectionService.getCollectionPaths(collectionName);
-            console.verbose("Config: %s".formatted(paths.configPath()));
-            console.verbose("Cache: %s".formatted(paths.cachePath()));
-        }
-        catch (IOException ex) {
-            throw new CliException("Failed to add collection: %s".formatted(ex.getMessage()), ex);
-        }
+        new SkillCollectionService(ArtifactRegistry.create(registryOptions), console).addCollection(collectionName, collectionRef);
     }
 
 }

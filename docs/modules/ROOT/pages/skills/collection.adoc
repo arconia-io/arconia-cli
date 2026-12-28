@@ -8,7 +8,7 @@ The `arconia skills collection` command manages collections of agent skills. Col
 
 === `add`
 
-Register a collection and fetch its contents into the local cache.
+Register a collection and fetch its contents into the local cache. The reference must point to a skills collection: anything else is refused.
 
 [source,shell]
 ----
@@ -41,6 +41,8 @@ arconia skills collection add --name my-collection --ref ghcr.io/org/repo/collec
 === `list`
 
 List available skills in a collection. You can query a collection by direct OCI reference, by its registered alias, or list all registered collections.
+
+The local copy of a registered collection is used for a day. After that, the collection is fetched again the next time it is needed, by this command or by `arconia skills add --name`. If it cannot be fetched, the CLI prints a warning and uses the local copy. Use `arconia skills collection update` to fetch a collection right away.
 
 [source,shell]
 ----
@@ -133,7 +135,11 @@ arconia skills collection remove --name my-collection
 
 === `push`
 
-Build and push a skills collection as an OCI Index.
+Build and push a skills collection as an OCI Index. At least one of `--from-report` or `--skill` must be provided. When both are given, the collection lists the skills of the report and the ones given with `--skill`.
+
+The CLI looks up every skill in the registry and records its digest in the collection, so `arconia skills add --name` later installs exactly what the collection was published with, even if a skill tag is published again. Skills from a report are looked up by the digest in the report. A collection can list each skill name once.
+
+The tag can be part of `--ref` or given with `--tag`; giving two different tags is an error.
 
 [source,shell]
 ----
@@ -170,7 +176,7 @@ arconia skills collection push --ref ghcr.io/org/skills-collection --name arconi
 
 |`--skill`
 |
-|Explicit skill OCI references to include.
+|Explicit skill OCI references to include, in addition to the ones of `--from-report`. Repeat the option or separate values with commas.
 
 |`--description`
 |

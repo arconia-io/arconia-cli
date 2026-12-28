@@ -64,7 +64,7 @@ arconia skills add --name my-skill --agent claude --agent vibe
 
 |`--name`
 |
-|The skill name to look up from a registered collection. Repeat the option or separate values with commas.
+|The skill name to look up from a registered collection. The skill is installed by the digest recorded in the collection. Repeat the option or separate values with commas.
 
 |`--agent`
 |
@@ -213,6 +213,10 @@ arconia skills update --name some-skill
 
 Push agent skill(s) as OCI artifact(s).
 
+A skill is a directory with a `SKILL.md` file. The directory, the `name` in `SKILL.md` and the last segment of the reference must be the same, because a skill is installed in a directory named after its reference. The CLI checks this, and that `--tag` is a semantic version, before it publishes anything. With `--all`, every skill is checked first; if one cannot be published afterwards, the command fails and the report (when requested) lists the skills published before it.
+
+When the skill is in a Git repository, the files tracked by Git are published. Otherwise all files are, except build output, IDE and tool directories, and `.env` files.
+
 [source,shell]
 ----
 arconia skills push --ref ghcr.io/org/repo/skill --path skills/my-skill --tag 1.0.0
@@ -228,7 +232,7 @@ arconia skills push --all --ref ghcr.io/org/repo/skills --path skills/ --tag 1.0
 
 |`--ref` (required)
 |
-|The OCI artifact reference. For a single skill: the full ref. With `--all`: the base ref prefix.
+|The OCI artifact reference. For a single skill: the full reference, ending with the skill name (e.g. `ghcr.io/org/skills/pull-request`). With `--all`: the base reference, without a tag; each skill is pushed to `<ref>/<skill name>`.
 
 |`--path` (required)
 |

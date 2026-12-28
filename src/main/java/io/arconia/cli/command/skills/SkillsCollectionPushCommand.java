@@ -1,12 +1,8 @@
 package io.arconia.cli.command.skills;
 
-import java.io.IOException;
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
-import land.oras.ContainerRef;
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.invocation.CommandInvocation;
 import org.aesh.command.option.CompletionFallback;
@@ -20,13 +16,13 @@ import org.springframework.util.StringUtils;
 import io.arconia.cli.artifact.ArtifactAnnotations;
 import io.arconia.cli.artifact.ArtifactRegistry;
 import io.arconia.cli.command.BaseCommand;
+import io.arconia.cli.utils.OciUtils;
+import io.arconia.cli.skills.SkillCollectionPushArguments;
 import io.arconia.cli.command.options.RegistryOptions;
 import io.arconia.cli.core.CliConsole;
-import io.arconia.cli.core.CliException;
 import io.arconia.cli.core.CliUsageException;
 import io.arconia.cli.skills.ArtifactPublishReport;
 import io.arconia.cli.skills.SkillCollectionPublisher;
-import io.arconia.cli.utils.DateTimeUtils;
 import io.arconia.cli.utils.SemverUtils;
 
 /**
@@ -59,7 +55,7 @@ public class SkillsCollectionPushCommand extends BaseCommand {
     @Nullable
     public String fromReport;
 
-    @OptionList(name = "skill", description = "OCI reference of a skill to include (e.g. ghcr.io/org/skills/pull-request:1.0.0). Repeat the option or separate values with commas")
+    @OptionList(name = "skill", description = "OCI reference of a skill to include (e.g. ghcr.io/org/skills/pull-request:1.0.0), in addition to the ones of --from-report. Repeat the option or separate values with commas")
     @Nullable
     public List<String> skillRefs;
 
@@ -81,68 +77,24 @@ public class SkillsCollectionPushCommand extends BaseCommand {
     public RegistryOptions registryOptions;
 
     @Override
-    protected void run(CliConsole console, CommandInvocation invocation) {
-        boolean hasReport = StringUtils.hasText(fromReport);
-        if (!hasReport && CollectionUtils.isEmpty(skillRefs)) {
+    protected void run(CliConsole console, CommandInvocation invocation) throws Exception {
+        if (!StringUtils.hasText(fromReport) && CollectionUtils.isEmpty(skillRefs)) {
             throw new CliUsageException("At least one of --from-report or --skill must be specified.");
         }
         if (!SemverUtils.isSemver(tag)) {
             throw new CliUsageException("Tag '%s' is not a valid semver version (e.g. 1.0.0). Use --additional-tag for other tags like 'latest'.".formatted(tag));
         }
 
-        console.info("Publishing skills collection...");
-        console.newLine();
-
-        try {
-            Map<String, String> extraAnnotations = new LinkedHashMap<>(checkUsage(() -> ArtifactAnnotations.parseAnnotations(annotations)));
-            if (StringUtils.hasText(collectionDescription)) {
-                extraAnnotations.put(ArtifactAnnotations.OCI_DESCRIPTION, collectionDescription);
-            }
-
-            var publisher = new SkillCollectionPublisher(ArtifactRegistry.create(registryOptions));
-            String fullRef = "%s:%s".formatted(collectionRef, tag);
-            ContainerRef containerRef = ContainerRef.parse(fullRef);
-
-            SkillCollectionPublisher.PublishResult result;
-            if (hasReport) {
-                Path reportPath = Path.of(fromReport).toAbsolutePath();
-                console.verbose("Loading publish report from: %s".formatted(reportPath));
-                ArtifactPublishReport report = ArtifactPublishReport.load(reportPath);
-                console.info("Loaded publish report with %d artifact(s).".formatted(report.artifacts().size()));
-                result = publisher.publishFromReport(report, containerRef, collectionName, tag, extraAnnotations);
-            }
-            else {
-                console.info("Resolving %d skill reference(s) from registry...".formatted(skillRefs.size()));
-                result = publisher.publishFromRefs(skillRefs, containerRef, collectionName, tag, extraAnnotations);
-            }
-
-            console.newLine();
-            console.info("Published collection '%s'".formatted(collectionName));
-            console.info("OCI Artifact: %s".formatted(fullRef));
-            console.info("Skills: %d".formatted(result.skillCount()));
-            if (additionalTags != null) {
-                for (String additionalTag : additionalTags) {
-                    publisher.tag(result, collectionRef, additionalTag);
-                    console.info("Tagged: %s:%s".formatted(collectionRef, additionalTag));
-                }
-            }
-            console.info("Digest: %s".formatted(result.digest()));
-
-            if (outputReport != null) {
-                ArtifactPublishReport publishReport = ArtifactPublishReport.empty(DateTimeUtils.nowIso())
-                        .withArtifact(new ArtifactPublishReport.ArtifactEntry(collectionName, fullRef, tag, result.digest(), collectionDescription));
-                Path reportPath = Path.of(outputReport).toAbsolutePath();
-                publishReport.save(reportPath);
-                console.newLine();
-                console.info("Report: %s".formatted(reportPath));
-            }
-        }
-        catch (IOException ex) {
-            throw new CliException("Failed to publish collection: %s".formatted(ex.getMessage()), ex);
-        }
-        catch (IllegalArgumentException ex) {
-            throw new CliException("Invalid input: %s".formatted(ex.getMessage()), ex);
-        }
+        var publisher = new SkillCollectionPublisher(ArtifactRegistry.create(registryOptions), console);
+        publisher.publish(new SkillCollectionPushArguments(
+                checkUsage(() -> OciUtils.publishTarget(collectionRef, tag)),
+                collectionName,
+                collectionDescription,
+                additionalTags,
+                checkUsage(() -> ArtifactAnnotations.parseAnnotations(annotations)),
+                StringUtils.hasText(fromReport) ? Path.of(fromReport).toAbsolutePath() : null,
+                skillRefs,
+                StringUtils.hasText(outputReport) ? Path.of(outputReport).toAbsolutePath() : null));
     }
 
 }

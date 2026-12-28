@@ -10,10 +10,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import land.oras.ContainerRef;
 import land.oras.Registry;
 
 import io.arconia.cli.OciIntegrationTests;
 import io.arconia.cli.skills.SkillUpdater.UpdateCheckResult;
+
+import io.arconia.cli.testsupport.TestConsole;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -41,7 +44,7 @@ class SkillUpdaterIT extends OciIntegrationTests {
                 .withInsecure(true)
                 .withSkipTlsVerify(true)
                 .build();
-        publisher = new SkillPublisher(registry);
+        publisher = new SkillPublisher(registry, new TestConsole());
         installer = new SkillInstaller(registry);
         updater = new SkillUpdater(registry, installer);
     }
@@ -63,8 +66,7 @@ class SkillUpdaterIT extends OciIntegrationTests {
 
     @Test
     void whenLatestTagPointsToOlderVersionThenSkillIsNotDowngraded() throws IOException {
-        SkillPublisher.PublishResult first = publish("update-no-downgrade", "1.0.0", "one");
-        publisher.tag(first, "latest");
+        publish("update-no-downgrade", "1.0.0", "one", "latest");
         publish("update-no-downgrade", "1.1.0", "two");
         SkillsLockfile.LockfileEntry installed = install("update-no-downgrade", "1.1.0");
 
@@ -76,14 +78,12 @@ class SkillUpdaterIT extends OciIntegrationTests {
 
     @Test
     void whenInstalledFromMovingTagThenUpdateFollowsThatTag() throws IOException {
-        SkillPublisher.PublishResult first = publish("update-moving", "1.0.0", "one");
-        publisher.tag(first, "latest");
+        publish("update-moving", "1.0.0", "one", "latest");
         SkillsLockfile.LockfileEntry installed = install("update-moving", "latest");
 
         assertThat(updater.checkForUpdate(installed)).isInstanceOf(UpdateCheckResult.UpToDate.class);
 
-        SkillPublisher.PublishResult second = publish("update-moving", "2.0.0", "two");
-        publisher.tag(second, "latest");
+        publish("update-moving", "2.0.0", "two", "latest");
 
         assertThat(updater.checkForUpdate(installed)).isInstanceOfSatisfying(UpdateCheckResult.UpdateAvailable.class, update -> {
             assertThat(update.currentTag()).isEqualTo("latest");
@@ -103,7 +103,7 @@ class SkillUpdaterIT extends OciIntegrationTests {
                 update -> assertThat(update.newestTag()).isEqualTo("1.0.0"));
     }
 
-    private SkillPublisher.PublishResult publish(String namespace, String tag, String content) throws IOException {
+    private void publish(String namespace, String tag, String content, String... additionalTags) throws IOException {
         Path skillDirectory = Files.createTempDirectory(sourceDir, "skill").resolve("pull-request");
         Files.createDirectories(skillDirectory);
         Files.writeString(skillDirectory.resolve("SKILL.md"), """
@@ -115,7 +115,7 @@ class SkillUpdaterIT extends OciIntegrationTests {
                 # Test skill
                 """);
         Files.writeString(skillDirectory.resolve("content.md"), content);
-        return publisher.publish(skillDirectory, SkillRef.parse(ref(namespace, tag)), Map.of());
+        publisher.publish(skillDirectory, ContainerRef.parse(ref(namespace, tag)), List.of(additionalTags), Map.of(), null);
     }
 
     private SkillsLockfile.LockfileEntry install(String namespace, String tag) throws IOException {

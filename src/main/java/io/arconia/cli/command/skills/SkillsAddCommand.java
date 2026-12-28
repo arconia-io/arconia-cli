@@ -61,7 +61,7 @@ public class SkillsAddCommand extends BaseCommand {
     public RegistryOptions registryOptions;
 
     @Override
-    protected void run(CliConsole console, CommandInvocation invocation) {
+    protected void run(CliConsole console, CommandInvocation invocation) throws Exception {
         if (CollectionUtils.isEmpty(skillRefs) && CollectionUtils.isEmpty(skillNames)) {
             throw new CliUsageException("At least one of --ref or --name must be specified.");
         }
@@ -78,7 +78,7 @@ public class SkillsAddCommand extends BaseCommand {
         }
 
         if (!CollectionUtils.isEmpty(skillNames)) {
-            var collectionService = new SkillCollectionService(registry);
+            var collectionService = new SkillCollectionService(registry, console);
             for (String name : skillNames) {
                 installFromCollection(name, collectionService, installer, projectRoot, additionalBasePaths, console);
             }
@@ -98,23 +98,14 @@ public class SkillsAddCommand extends BaseCommand {
     }
 
     private void installFromCollection(String skillName, SkillCollectionService collectionService, SkillInstaller installer,
-            Path projectRoot, List<String> additionalBasePaths, CliConsole console) {
-        try {
-            SkillCollectionService.CollectionSkillMatch match = collectionService.resolveSkillFromCollection(skillName, collectionAlias);
-            String ref = match.skill().ref();
-            if (ref == null || ref.isBlank()) {
-                throw new CliException("Skill '%s' in collection '%s' has no OCI reference.".formatted(skillName, match.collectionName()));
-            }
-
-            console.verbose("Resolved skill '%s' from collection '%s': %s".formatted(skillName, match.collectionName(), ref));
-            SkillInstallation.installByRef(ref, installer, projectRoot, additionalBasePaths, console);
+            Path projectRoot, List<String> additionalBasePaths, CliConsole console) throws IOException {
+        SkillCollectionService.SkillMatch match = collectionService.findSkill(skillName, collectionAlias);
+        String ref = match.skill().installRef();
+        if (ref == null) {
+            throw new CliException("Skill '%s' in collection '%s' has no OCI reference.".formatted(skillName, match.collectionName()));
         }
-        catch (IOException ex) {
-            throw new CliException("Failed to resolve skill '%s' from collection: %s".formatted(skillName, ex.getMessage()), ex);
-        }
-        catch (IllegalArgumentException ex) {
-            throw new CliException(ex.getMessage());
-        }
+        console.verbose("Resolved skill '%s' from collection '%s': %s".formatted(skillName, match.collectionName(), ref));
+        SkillInstallation.installByRef(ref, installer, projectRoot, additionalBasePaths, console);
     }
 
 }

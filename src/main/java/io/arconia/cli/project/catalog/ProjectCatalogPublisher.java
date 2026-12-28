@@ -14,9 +14,11 @@ import land.oras.Index;
 import land.oras.Manifest;
 import land.oras.ManifestDescriptor;
 import land.oras.Registry;
+import land.oras.exception.OrasException;
 
 import io.arconia.cli.artifact.ArtifactAnnotations;
 import io.arconia.cli.artifact.ArtifactMediaTypes;
+import io.arconia.cli.artifact.ArtifactRegistry;
 import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
 import io.arconia.cli.project.ProjectPushReport;
@@ -104,7 +106,17 @@ public final class ProjectCatalogPublisher {
     private ManifestDescriptor describe(String templateRef, String lookupRef) {
         console.verbose("Looking up template '%s'...".formatted(lookupRef));
 
-        Manifest manifest = registry.getManifest(ContainerRef.parse(lookupRef));
+        Manifest manifest;
+        try {
+            manifest = registry.getManifest(ContainerRef.parse(lookupRef));
+        }
+        catch (OrasException ex) {
+            // Without an HTTP status, the registry answered with something that is not a manifest (e.g. an index).
+            if ((ex.getStatusCode() == null || ex.getStatusCode() <= 0) && !ArtifactRegistry.isConnectionFailure(ex)) {
+                throw new CliException("'%s' is not a project template published with 'arconia template push'.".formatted(templateRef), ex);
+            }
+            throw ex;
+        }
         ManifestDescriptor descriptor = manifest.getDescriptor();
         boolean isTemplate = manifest.getArtifactType() != null
                 && ProjectMediaTypes.PROJECT_ARTIFACT_TYPE.equals(manifest.getArtifactType().getMediaType());
