@@ -1,14 +1,12 @@
 package io.arconia.cli.project.catalog;
 
 import java.io.IOException;
-import java.nio.file.Path;
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.springframework.util.Assert;
-import org.springframework.util.CollectionUtils;
-import org.springframework.util.StringUtils;
 
 import land.oras.ArtifactType;
 import land.oras.ContainerRef;
@@ -22,18 +20,18 @@ import io.arconia.cli.artifact.ArtifactMediaTypes;
 import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
 import io.arconia.cli.project.ProjectPushReport;
+import io.arconia.cli.project.ProjectTemplate;
 import io.arconia.cli.project.catalog.oci.ProjectCatalogAnnotations;
-import io.arconia.cli.project.oci.ProjectAnnotations;
 import io.arconia.cli.project.oci.ProjectMediaTypes;
 import io.arconia.cli.utils.IoUtils;
 
 /**
- * Publishes a Project Catalog as an OCI Image Index to an OCI-compliant registry.
+ * Publishes a catalog of project templates as an OCI index.
  */
 public final class ProjectCatalogPublisher {
 
-    private final CliConsole console;
     private final Registry registry;
+    private final CliConsole console;
 
     public ProjectCatalogPublisher(Registry registry, CliConsole console) {
         Assert.notNull(registry, "registry cannot be null");
@@ -43,121 +41,83 @@ public final class ProjectCatalogPublisher {
     }
 
     /**
-     * Publish a project catalog to the registry.
+     * Publishes a catalog listing the templates of a push report, the templates given by reference, or both.
+     * Every template is looked up in the registry, so the catalog records what is actually published.
      */
     public ProjectCatalogPushReport publish(ProjectCatalogPushArguments arguments) throws IOException {
         Assert.notNull(arguments, "arguments cannot be null");
 
-        console.info("Publishing catalog '%s'...".formatted(arguments.name()));
-        ContainerRef containerRef = ContainerRef.parse(arguments.ref()).withTag(arguments.tag());
-
-        Index catalogIndex;
-        if (StringUtils.hasText(arguments.fromReport())) {
-            Path reportPath = Path.of(arguments.fromReport()).toAbsolutePath();
-            console.verbose("Loading template push report from: %s".formatted(reportPath));
-
-            ProjectPushReport report = ProjectPushReport.load(reportPath);
-            console.info("Loaded template push report with %d artifact(s).".formatted(report.artifacts().size()));
-
-            List<ProjectCatalogEntry> entries = report.artifacts().stream()
-                    .map(artifact -> ProjectCatalogEntry.builder()
-                            .name(artifact.name())
-                            .tag(artifact.tag())
-                            .ref(artifact.ref())
-                            .digest(artifact.digest())
-                            .description(artifact.description())
-                            .type(artifact.type())
-                            .labels(artifact.labels())
-                            .build())
-                    .toList();
-
-            catalogIndex = publishCatalog(arguments, entries, containerRef);
-        } else if (!CollectionUtils.isEmpty(arguments.projects())) {
-            console.info("Resolving %d template reference(s) from registry...".formatted(arguments.projects().size()));
-
-            List<ProjectCatalogEntry> entries = arguments.projects().parallelStream()
-                    .map(this::buildProjectCatalogEntryFromRef)
-                    .toList();
-
-            catalogIndex = publishCatalog(arguments, entries, containerRef);
-        } else {
-            throw new CliException("No templates specified for publishing in the catalog.");
+        // The reference of each template to include. Templates from a report are looked up by their digest.
+        List<String> templateRefs = new ArrayList<>();
+        List<String> lookupRefs = new ArrayList<>();
+        if (arguments.fromReport() != null) {
+            for (ProjectTemplate template : ProjectPushReport.load(arguments.fromReport()).artifacts()) {
+                templateRefs.add(template.ref());
+                lookupRefs.add(template.pinnedRef());
+            }
+            console.info("Loaded %d template(s) from %s".formatted(templateRefs.size(), arguments.fromReport()));
+        }
+        for (String templateRef : arguments.templates()) {
+            if (!templateRefs.contains(templateRef)) {
+                templateRefs.add(templateRef);
+                lookupRefs.add(templateRef);
+            }
+        }
+        if (templateRefs.isEmpty()) {
+            throw new CliException("There is no template to publish in the catalog.");
         }
 
-        console.newLine();
+        console.info("Publishing catalog '%s' with %d template(s)...".formatted(arguments.name(), templateRefs.size()));
+
+        // A template is found in a catalog by its name: each name can be there once.
+        List<ManifestDescriptor> descriptors = new ArrayList<>();
+        Map<String, String> refsByName = new HashMap<>();
+        for (int i = 0; i < templateRefs.size(); i++) {
+            ManifestDescriptor descriptor = describe(templateRefs.get(i), lookupRefs.get(i));
+            String other = refsByName.put(descriptor.getAnnotations().get(ArtifactAnnotations.OCI_TITLE), templateRefs.get(i));
+            if (other != null) {
+                throw new CliException("Two templates are named '%s': %s and %s. A catalog can list each name once."
+                        .formatted(descriptor.getAnnotations().get(ArtifactAnnotations.OCI_TITLE), other, templateRefs.get(i)));
+            }
+            descriptors.add(descriptor);
+        }
+
+        ContainerRef catalogRef = arguments.ref();
+        Index index = registry.pushIndex(catalogRef, Index.fromManifests(descriptors)
+                .withArtifactType(ArtifactType.from(ProjectMediaTypes.PROJECT_CATALOG_ARTIFACT_TYPE))
+                .withAnnotations(ProjectCatalogAnnotations.computeAnnotations(IoUtils.getProjectPath(), arguments)));
+        String digest = index.getDescriptor().getDigest();
+
         console.info("Published catalog '%s'".formatted(arguments.name()));
-        console.info("OCI Artifact: %s".formatted(containerRef));
-        console.info("Digest: %s".formatted(catalogIndex.getDescriptor().getDigest()));
+        console.info("OCI Artifact: %s".formatted(catalogRef));
+        console.info("Digest: %s".formatted(digest));
 
-        ProjectCatalogPushReport report = ProjectCatalogPushReport.builder()
-                .artifact(ProjectCatalogPushReport.ArtifactEntry.builder()
-                        .name(arguments.name())
-                        .description(arguments.description())
-                        .ref(containerRef.toString())
-                        .tag(arguments.tag())
-                        .digest(catalogIndex.getDescriptor().getDigest())
-                        .build())
-                .build();
-
-        if (StringUtils.hasText(arguments.reportFileName())) {
-            Path reportPath = Path.of(arguments.reportFileName()).toAbsolutePath();
-            report.save(reportPath);
-            console.info("Report: %s".formatted(reportPath));
+        var report = new ProjectCatalogPushReport(List.of(new ProjectCatalogPushReport.ArtifactEntry(
+                arguments.name(), arguments.description(), catalogRef.toString(), catalogRef.getTag(), digest)));
+        if (arguments.reportPath() != null) {
+            report.save(arguments.reportPath());
+            console.info("Report: %s".formatted(arguments.reportPath()));
         }
-
         return report;
     }
 
-    private Index publishCatalog(ProjectCatalogPushArguments arguments, List<ProjectCatalogEntry> entries, ContainerRef containerRef) {
-        Path projectDirectory = IoUtils.getProjectPath();
+    private ManifestDescriptor describe(String templateRef, String lookupRef) {
+        console.verbose("Looking up template '%s'...".formatted(lookupRef));
 
-        List<ManifestDescriptor> manifestDescriptors = entries.stream()
-                .map(this::buildManifestDescriptor)
-                .toList();
+        Manifest manifest = registry.getManifest(ContainerRef.parse(lookupRef));
+        ManifestDescriptor descriptor = manifest.getDescriptor();
+        boolean isTemplate = manifest.getArtifactType() != null
+                && ProjectMediaTypes.PROJECT_ARTIFACT_TYPE.equals(manifest.getArtifactType().getMediaType());
+        ProjectTemplate template = isTemplate
+                ? ProjectTemplate.fromAnnotations(manifest.getAnnotations(), templateRef, descriptor.getDigest())
+                : null;
+        if (template == null) {
+            throw new CliException("'%s' is not a project template published with 'arconia template push'.".formatted(templateRef));
+        }
 
-        Index index = Index.fromManifests(manifestDescriptors)
-                .withArtifactType(ArtifactType.from(ProjectMediaTypes.PROJECT_CATALOG_ARTIFACT_TYPE))
-                .withAnnotations(ProjectCatalogAnnotations.computeAnnotations(projectDirectory, arguments));
-
-        return registry.pushIndex(containerRef, index);
-    }
-
-    private ManifestDescriptor buildManifestDescriptor(ProjectCatalogEntry entry) {
-        Map<String, String> annotations = new LinkedHashMap<>();
-        annotations.put(ArtifactAnnotations.OCI_TITLE, entry.name());
-        annotations.put(ArtifactAnnotations.OCI_DESCRIPTION, entry.description());
-        annotations.put(ArtifactAnnotations.OCI_VERSION, entry.tag());
-        annotations.put(ArtifactAnnotations.OCI_REF_NAME, entry.ref());
-        annotations.put(ProjectAnnotations.PROJECT_TYPE, entry.type());
-        annotations.put(ProjectAnnotations.PROJECT_LABELS, String.join(",", entry.labels()));
-
-        return ManifestDescriptor.of(ArtifactMediaTypes.IMAGE_MANIFEST, entry.digest(), 0)
+        return ManifestDescriptor.of(ArtifactMediaTypes.IMAGE_MANIFEST, descriptor.getDigest(), descriptor.getSize())
                 .withArtifactType(ProjectMediaTypes.PROJECT_ARTIFACT_TYPE)
-                .withAnnotations(annotations);
-    }
-
-    private ProjectCatalogEntry buildProjectCatalogEntryFromRef(String ref) {
-        ContainerRef projectContainerRef = ContainerRef.parse(ref);
-        Manifest manifest = registry.getManifest(projectContainerRef);
-
-        String digest = manifest.getDigest();
-        Map<String, String> annotations = manifest.getAnnotations();
-
-        String name = annotations.get(ArtifactAnnotations.OCI_TITLE);
-        String description = annotations.get(ArtifactAnnotations.OCI_DESCRIPTION);
-        String tag = annotations.get(ArtifactAnnotations.OCI_VERSION);
-        String type = annotations.get(ProjectAnnotations.PROJECT_TYPE);
-        String labels = annotations.get(ProjectAnnotations.PROJECT_LABELS);
-
-        return ProjectCatalogEntry.builder()
-                .ref(ref)
-                .name(name)
-                .description(description)
-                .type(type)
-                .labels(List.of(labels.split(",")))
-                .tag(tag)
-                .digest(digest)
-                .build();
+                .withAnnotations(template.toCatalogAnnotations());
     }
 
 }

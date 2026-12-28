@@ -23,6 +23,8 @@ arconia create \
 ----
 <1> Automatically resolved from a registered template catalog.
 
+The options are checked before anything is downloaded. If the project cannot be customized after the template was downloaded, the directory created for it is removed.
+
 == Options
 
 The following options are available:
@@ -37,19 +39,19 @@ The following options are available:
 
 |`--template` (required)
 |
-|The project template to use (e.g. `ghcr.io/arconia-io/arconia-templates/server-http` or `server-http`).
+|The project template to use: a full OCI reference (e.g. `ghcr.io/arconia-io/arconia-templates/server-http`), or the name of a template in a registered xref:template/catalog.adoc[catalog] (e.g. `server-http`). A template found by name is downloaded by the digest recorded in the catalog.
 
 |`--group`
 |`com.example`
-|The group ID for the project.
+|The group ID for the project. It can contain letters, digits, `.`, `-` and `_`.
 
 |`--description`
-|
-|The description for the project.
+|_(the project name)_
+|The description for the project, on a single line.
 
 |`--package-name`
-|
-|The package name for the project.
+|_(from the group and name)_
+|The base Java package for the project. By default it is the group followed by the name, in lower case and without the characters a package name cannot have (e.g. `com.example` and `my-app` give `com.example.myapp`).
 
 |`--path`
 |_(current directory)_

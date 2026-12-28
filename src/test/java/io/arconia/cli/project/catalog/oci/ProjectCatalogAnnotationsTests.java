@@ -1,12 +1,15 @@
 package io.arconia.cli.project.catalog.oci;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.arconia.cli.artifact.ArtifactAnnotations;
+import land.oras.ContainerRef;
+
 import io.arconia.cli.project.catalog.ProjectCatalogPushArguments;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -19,13 +22,7 @@ class ProjectCatalogAnnotationsTests {
     @TempDir
     Path nonGitDir;
 
-    private final ProjectCatalogPushArguments arguments = ProjectCatalogPushArguments.builder()
-            .ref("ghcr.io/org/catalogs/spring-templates")
-            .tag("1.0.0")
-            .name("spring-templates")
-            .description("A catalog of Spring templates")
-            .annotations(Map.of())
-            .build();
+    private final ProjectCatalogPushArguments arguments = new ProjectCatalogPushArguments(ContainerRef.parse("ghcr.io/org/catalogs/spring-templates:1.0.0"), "spring-templates", "A catalog of Spring templates", Map.of(), null, List.of(), null);
 
     @Test
     void computeAnnotationsIncludesDefinedAnnotations() {
@@ -52,13 +49,7 @@ class ProjectCatalogAnnotationsTests {
 
     @Test
     void computeAnnotationsIncludesAdditionalAnnotations() {
-        ProjectCatalogPushArguments argsWithExtra = ProjectCatalogPushArguments.builder()
-                .ref("ghcr.io/org/catalogs/spring-templates")
-                .tag("1.0.0")
-                .name("spring-templates")
-                .description("A catalog of Spring templates")
-                .annotations(Map.of("custom.key", "custom-value"))
-                .build();
+        ProjectCatalogPushArguments argsWithExtra = new ProjectCatalogPushArguments(ContainerRef.parse("ghcr.io/org/catalogs/spring-templates:1.0.0"), "spring-templates", "A catalog of Spring templates", Map.of("custom.key", "custom-value"), null, List.of(), null);
 
         Map<String, String> annotations = ProjectCatalogAnnotations.computeAnnotations(nonGitDir, argsWithExtra);
 
@@ -67,13 +58,7 @@ class ProjectCatalogAnnotationsTests {
 
     @Test
     void computeAnnotationsAdditionalAnnotationsOverrideExisting() {
-        ProjectCatalogPushArguments argsWithOverride = ProjectCatalogPushArguments.builder()
-                .ref("ghcr.io/org/catalogs/spring-templates")
-                .tag("1.0.0")
-                .name("spring-templates")
-                .description("A catalog of Spring templates")
-                .annotations(Map.of(ArtifactAnnotations.OCI_TITLE, "overridden-title"))
-                .build();
+        ProjectCatalogPushArguments argsWithOverride = new ProjectCatalogPushArguments(ContainerRef.parse("ghcr.io/org/catalogs/spring-templates:1.0.0"), "spring-templates", "A catalog of Spring templates", Map.of(ArtifactAnnotations.OCI_TITLE, "overridden-title"), null, List.of(), null);
 
         Map<String, String> annotations = ProjectCatalogAnnotations.computeAnnotations(nonGitDir, argsWithOverride);
 

@@ -11,6 +11,7 @@ import org.aesh.command.invocation.CommandInvocation;
 import org.aesh.command.option.Mixin;
 
 import io.arconia.cli.command.options.GlobalOptions;
+import io.arconia.cli.artifact.ArtifactRegistry;
 import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
 import io.arconia.cli.core.CliUsageException;
@@ -150,7 +151,9 @@ public abstract class BaseCommand implements Command<CommandInvocation> {
         // The registry client reports a missing HTTP response (e.g. the registry cannot be reached) without a valid status.
         Integer statusCode = ex.getStatusCode();
         if (statusCode == null || statusCode <= 0) {
-            return "Cannot reach the OCI registry: %s. Check the registry address and your network connection.".formatted(ex.getMessage());
+            return ArtifactRegistry.isConnectionFailure(ex)
+                    ? "Cannot reach the OCI registry: %s. Check the registry address and your network connection.".formatted(ex.getMessage())
+                    : "The OCI registry returned something unexpected: %s".formatted(ex.getMessage());
         }
         return switch (statusCode) {
             case 401, 403 -> "The OCI registry denied access (HTTP %d). Check that you are logged in to the registry and allowed to access the artifact."

@@ -32,7 +32,7 @@ class ArconiaCliRuntimeHintsTests {
         assertThat(RuntimeHintsPredicates.reflection()
                 .onType(TypeReference.of("io.arconia.cli.project.oci.ProjectConfig")).test(hints)).isTrue();
         assertThat(RuntimeHintsPredicates.reflection()
-                .onType(TypeReference.of("io.arconia.cli.project.ProjectPushReport$ArtifactEntry")).test(hints)).isTrue();
+                .onType(TypeReference.of("io.arconia.cli.project.ProjectTemplate")).test(hints)).isTrue();
         assertThat(RuntimeHintsPredicates.reflection()
                 .onType(TypeReference.of("io.arconia.cli.skills.SkillCollectionRegistry")).test(hints)).isTrue();
         assertThat(RuntimeHintsPredicates.reflection()

@@ -1,5 +1,6 @@
 package io.arconia.cli.command.template;
 
+import java.nio.file.Path;
 import java.util.List;
 
 import org.aesh.command.CommandDefinition;
@@ -22,6 +23,7 @@ import io.arconia.cli.project.ProjectPushReport;
 import io.arconia.cli.project.catalog.ProjectCatalogPublisher;
 import io.arconia.cli.project.catalog.ProjectCatalogPushArguments;
 import io.arconia.cli.project.catalog.ProjectCatalogPushReport;
+import io.arconia.cli.utils.OciUtils;
 
 /**
  * Publishes a catalog of project templates as an OCI artifact.
@@ -44,7 +46,8 @@ public class TemplateCatalogPushCommand extends BaseCommand {
             description = "A short description of the catalog")
     public String description;
 
-    @Option(name = "tag", defaultValue = "latest", description = "The version tag (e.g. 'latest', semantic version number, commit sha)")
+    @Option(name = "tag", description = "The version tag (e.g. a semantic version number or a commit sha). Defaults to the tag of --ref or, without one, to 'latest'")
+    @Nullable
     public String tag;
 
     @Option(name = "from-report", fallbackValue = ProjectPushReport.DEFAULT_FILENAME, completeFallback = CompletionFallback.FILES,
@@ -53,7 +56,7 @@ public class TemplateCatalogPushCommand extends BaseCommand {
     @Nullable
     public String fromReport;
 
-    @OptionList(name = "template", description = "OCI reference of a template to include (e.g. ghcr.io/arconia-io/arconia-templates/data). Repeat the option or separate values with commas")
+    @OptionList(name = "template", description = "OCI reference of a template to include (e.g. ghcr.io/arconia-io/arconia-templates/data), in addition to the ones of --from-report. Repeat the option or separate values with commas")
     @Nullable
     public List<String> projectRefs;
 
@@ -77,16 +80,14 @@ public class TemplateCatalogPushCommand extends BaseCommand {
         }
 
         var publisher = new ProjectCatalogPublisher(ArtifactRegistry.create(registryOptions), console);
-        publisher.publish(ProjectCatalogPushArguments.builder()
-                .ref(ref)
-                .tag(tag)
-                .name(name)
-                .description(description)
-                .annotations(checkUsage(() -> ArtifactAnnotations.parseAnnotations(annotations)))
-                .fromReport(fromReport)
-                .projects(projectRefs)
-                .reportFileName(reportFileName)
-                .build());
+        publisher.publish(new ProjectCatalogPushArguments(
+                checkUsage(() -> OciUtils.publishTarget(ref, tag)),
+                name,
+                description,
+                checkUsage(() -> ArtifactAnnotations.parseAnnotations(annotations)),
+                StringUtils.hasText(fromReport) ? Path.of(fromReport).toAbsolutePath() : null,
+                projectRefs,
+                StringUtils.hasText(reportFileName) ? Path.of(reportFileName).toAbsolutePath() : null));
     }
 
 }

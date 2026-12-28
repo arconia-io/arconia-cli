@@ -2,6 +2,7 @@ package io.arconia.cli.command.template;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.invocation.CommandInvocation;
@@ -12,17 +13,18 @@ import org.aesh.command.option.OptionList;
 import org.jspecify.annotations.Nullable;
 import org.springframework.util.StringUtils;
 
+import land.oras.ContainerRef;
+
 import io.arconia.cli.artifact.ArtifactAnnotations;
 import io.arconia.cli.artifact.ArtifactRegistry;
 import io.arconia.cli.command.BaseCommand;
 import io.arconia.cli.command.options.RegistryOptions;
 import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliUsageException;
-import io.arconia.cli.project.ProjectBatchPushArguments;
 import io.arconia.cli.project.ProjectPublisher;
-import io.arconia.cli.project.ProjectPushArguments;
 import io.arconia.cli.project.ProjectPushReport;
 import io.arconia.cli.utils.IoUtils;
+import io.arconia.cli.utils.OciUtils;
 
 /**
  * Publishes one or more project templates as OCI artifacts.
@@ -52,7 +54,8 @@ public class TemplatePushCommand extends BaseCommand {
     @Nullable
     public String path;
 
-    @Option(name = "tag", defaultValue = "latest", description = "The version tag (e.g. 'latest', semantic version number, commit sha)")
+    @Option(name = "tag", description = "The version tag (e.g. a semantic version number or a commit sha). Defaults to the tag of --ref or, without one, to 'latest'")
+    @Nullable
     public String tag;
 
     @OptionList(name = "annotation", valueSeparator = OptionList.NO_SEPARATOR,
@@ -75,25 +78,17 @@ public class TemplatePushCommand extends BaseCommand {
         }
 
         Path projectPath = IoUtils.getProjectPath(path);
+        Map<String, String> additionalAnnotations = checkUsage(() -> ArtifactAnnotations.parseAnnotations(annotations));
+        Path reportPath = StringUtils.hasText(reportFileName) ? Path.of(reportFileName).toAbsolutePath() : null;
         var projectPublisher = new ProjectPublisher(ArtifactRegistry.create(registryOptions), console);
 
         if (StringUtils.hasText(ref)) {
-            projectPublisher.publish(ProjectPushArguments.builder()
-                    .ref(ref)
-                    .tag(tag)
-                    .annotations(checkUsage(() -> ArtifactAnnotations.parseAnnotations(annotations)))
-                    .projectPath(projectPath)
-                    .reportFileName(reportFileName)
-                    .build());
+            ContainerRef target = checkUsage(() -> OciUtils.publishTarget(ref, tag));
+            projectPublisher.publish(projectPath, target, additionalAnnotations, reportPath);
         }
         else {
-            projectPublisher.publish(ProjectBatchPushArguments.builder()
-                    .baseRef(baseRef)
-                    .tag(tag)
-                    .annotations(checkUsage(() -> ArtifactAnnotations.parseAnnotations(annotations)))
-                    .projectPath(projectPath)
-                    .reportFileName(reportFileName)
-                    .build());
+            checkUsage(() -> OciUtils.requireRepository(baseRef, "--base-ref"));
+            projectPublisher.publishAll(projectPath, baseRef, StringUtils.hasText(tag) ? tag : OciUtils.DEFAULT_TAG, additionalAnnotations, reportPath);
         }
     }
 

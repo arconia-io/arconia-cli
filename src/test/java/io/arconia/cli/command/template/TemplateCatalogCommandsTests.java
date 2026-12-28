@@ -109,7 +109,7 @@ class TemplateCatalogCommandsTests {
                 .contains("--name")
                 .contains("--description")
                 .contains("--tag")
-                .contains("Default: latest")
+                .contains("to 'latest'")
                 .contains("--from-report")
                 .contains("template-push-report.json")
                 .contains("--template")

@@ -77,4 +77,23 @@ class CreateCommandTests {
         assertThat(existing.resolve("notes.md")).hasContent("mine");
     }
 
+    @Test
+    void whenPackageNameIsNotValidThenUsageErrorBeforeDownloading(@TempDir Path directory, CapturedOutput output) {
+        int exitCode = ArconiaCliRunner.run("create", "--name", "my-app", "--template", "localhost:1/templates/demo:1.0.0",
+                "--package-name", "com.example.my-app", "--path", directory.toString());
+
+        assertThat(exitCode).isEqualTo(2);
+        assertThat(output.getErr()).contains("'com.example.my-app' is not a valid Java package name");
+        assertThat(directory).isEmptyDirectory();
+    }
+
+    @Test
+    void whenGroupIsNotValidThenUsageError(@TempDir Path directory, CapturedOutput output) {
+        int exitCode = ArconiaCliRunner.run("create", "--name", "my-app", "--template", "localhost:1/templates/demo:1.0.0",
+                "--group", "com example", "--path", directory.toString());
+
+        assertThat(exitCode).isEqualTo(2);
+        assertThat(output.getErr()).contains("'com example' is not a valid group ID");
+    }
+
 }

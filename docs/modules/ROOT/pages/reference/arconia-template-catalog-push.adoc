@@ -28,15 +28,13 @@ A short description of the catalog
 Default: `A catalog of Java project templates published as OCI Artifacts and managed by the Arconia CLI.`
 
 *--tag*=<tag>::
-The version tag (e.g. 'latest', semantic version number, commit sha)
-+
-Default: `latest`
+The version tag (e.g. a semantic version number or a commit sha). Defaults to the tag of --ref or, without one, to 'latest'
 
 *--from-report*=<from-report>::
 Include the templates listed in a push report file (from 'arconia template push --output-report'). Uses 'template-push-report.json' when given without a value (use --from-report=<path> for a custom path)
 
 *--template*=<template>::
-OCI reference of a template to include (e.g. ghcr.io/arconia-io/arconia-templates/data). Repeat the option or separate values with commas
+OCI reference of a template to include (e.g. ghcr.io/arconia-io/arconia-templates/data), in addition to the ones of --from-report. Repeat the option or separate values with commas
 
 *--annotation*=<annotation>::
 Additional annotation in key=value format (e.g. --annotation org.opencontainers.image.vendor=arconia). Repeat the option for more annotations

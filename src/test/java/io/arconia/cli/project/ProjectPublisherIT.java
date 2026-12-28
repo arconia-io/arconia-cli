@@ -12,13 +12,15 @@ import org.junit.jupiter.api.io.TempDir;
 import land.oras.ContainerRef;
 import land.oras.Manifest;
 import land.oras.Registry;
+import land.oras.exception.OrasException;
 
 import io.arconia.cli.OciIntegrationTests;
-import io.arconia.cli.testsupport.TestConsole;
-import io.arconia.cli.project.oci.ProjectConfig;
+import io.arconia.cli.core.CliException;
 import io.arconia.cli.project.oci.ProjectConfigParser;
+import io.arconia.cli.testsupport.TestConsole;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Integration tests for {@link ProjectPublisher}.
@@ -26,11 +28,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ProjectPublisherIT extends OciIntegrationTests {
 
     @TempDir
-    Path projectDir;
+    Path tempDir;
 
+    private Path projectDir;
     private ProjectPublisher publisher;
     private Registry registry;
     private String registryUrl;
+    private TestConsole console;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -40,114 +44,132 @@ class ProjectPublisherIT extends OciIntegrationTests {
                 .withInsecure(true)
                 .withSkipTlsVerify(true)
                 .build();
-        publisher = new ProjectPublisher(registry, new TestConsole());
-
-        Files.writeString(projectDir.resolve("README.md"), "# Test project");
-        Files.writeString(projectDir.resolve(ProjectConfigParser.CONFIG_FILE_NAME), """
-                schemaVersion: "1"
-                name: my-app
-                description: A test application
-                type: service
-                license: Apache-2.0
-                """);
+        console = new TestConsole();
+        publisher = new ProjectPublisher(registry, console);
+        projectDir = createTemplate(tempDir, "my-app");
     }
 
     @Test
     void publishReturnsReportWithMetadata() throws IOException {
-        ProjectPushReport report = publisher.publish(pushArguments("my-app", "1.0.0"));
+        ProjectPushReport report = publisher.publish(projectDir, ref("my-app", "1.0.0"), Map.of(), null);
 
-        assertThat(report.artifacts()).hasSize(1);
-
-        ProjectPushReport.ArtifactEntry entry = report.artifacts().getFirst();
-        assertThat(entry.name()).isEqualTo("my-app");
-        assertThat(entry.description()).isEqualTo("A test application");
-        assertThat(entry.type()).isEqualTo("service");
-        assertThat(entry.license()).isEqualTo("Apache-2.0");
-        assertThat(entry.tag()).isEqualTo("1.0.0");
-        assertThat(entry.digest()).startsWith("sha256:");
-        assertThat(entry.ref())
-                .contains(registryUrl)
-                .contains("my-app:1.0.0");
+        assertThat(report.artifacts()).singleElement().satisfies(template -> {
+            assertThat(template.name()).isEqualTo("my-app");
+            assertThat(template.description()).isEqualTo("Template my-app");
+            assertThat(template.type()).isEqualTo("service");
+            assertThat(template.license()).isEqualTo("Apache-2.0");
+            assertThat(template.tag()).isEqualTo("1.0.0");
+            assertThat(template.digest()).startsWith("sha256:");
+            assertThat(template.ref()).isEqualTo("%s/test/my-app:1.0.0".formatted(registryUrl));
+        });
+        assertThat(tempDir.resolve(ProjectPushReport.DEFAULT_FILENAME)).doesNotExist();
     }
 
     @Test
-    void publishWithExplicitProjectConfigSkipsConfigFileParsing() throws IOException {
-        ProjectConfig config = ProjectConfig.builder()
-                .name("explicit-app")
-                .description("Provided explicitly")
-                .type("library")
-                .license("MIT")
-                .build();
+    void publishIncludesAdditionalAnnotationsInManifest() throws IOException {
+        publisher.publish(projectDir, ref("my-app-annotated", "1.0.0"), Map.of("custom.team", "platform"), null);
 
-        ProjectPushArguments args = pushArguments("explicit-app", "2.0.0");
-        ProjectPushReport report = publisher.publish(args, config);
-
-        ProjectPushReport.ArtifactEntry entry = report.artifacts().getFirst();
-        assertThat(entry.name()).isEqualTo("explicit-app");
-        assertThat(entry.description()).isEqualTo("Provided explicitly");
-        assertThat(entry.type()).isEqualTo("library");
-        assertThat(entry.license()).isEqualTo("MIT");
+        Manifest manifest = registry.getManifest(ref("my-app-annotated", "1.0.0"));
+        assertThat(manifest.getAnnotations())
+                .containsEntry("custom.team", "platform")
+                .containsEntry("org.opencontainers.image.version", "1.0.0");
     }
 
     @Test
-    void publishWithAdditionalAnnotationsIncludesThemInManifest() throws IOException {
-        String ref = "%s/test/my-app-annotated".formatted(registryUrl);
-        ProjectPushArguments args = ProjectPushArguments.builder()
-                .ref(ref)
-                .tag("1.0.0")
-                .annotations(Map.of("custom.team", "platform"))
-                .projectPath(projectDir)
-                .build();
+    void publishWritesReportWhenAsked() throws IOException {
+        Path reportFile = tempDir.resolve("push-report.json");
 
-        ProjectConfig config = ProjectConfig.builder()
-                .name("my-app-annotated")
-                .description("A test application")
-                .build();
+        ProjectPushReport report = publisher.publish(projectDir, ref("my-app-report", "1.0.0"), Map.of(), reportFile);
 
-        publisher.publish(args, config);
-
-        Manifest manifest = registry.getManifest(ContainerRef.parse(ref + ":1.0.0"));
-        assertThat(manifest.getAnnotations()).containsEntry("custom.team", "platform");
+        assertThat(ProjectPushReport.load(reportFile)).isEqualTo(report);
     }
 
     @Test
-    void publishSavesReportFileWhenReportFileNameIsSet() throws IOException {
-        Path reportFile = projectDir.resolve("push-report.json");
-        ProjectPushArguments args = ProjectPushArguments.builder()
-                .ref("%s/test/my-app-report".formatted(registryUrl))
-                .tag("1.0.0")
-                .annotations(Map.of())
-                .projectPath(projectDir)
-                .reportFileName(reportFile.toString())
-                .build();
+    void publishAllPublishesEveryTemplateUnderTheBaseReference() throws IOException {
+        Path parent = Files.createDirectory(tempDir.resolve("templates"));
+        createTemplate(parent, "alpha");
+        createTemplate(parent, "beta");
+        Files.createDirectory(parent.resolve("not-a-template"));
+        Path reportFile = tempDir.resolve("push-report.json");
 
-        ProjectConfig config = ProjectConfig.builder()
-                .name("my-app-report")
-                .description("A test application")
-                .build();
+        ProjectPushReport report = publisher.publishAll(parent, "%s/test/all".formatted(registryUrl), "2.0.0", Map.of(), reportFile);
 
-        publisher.publish(args, config);
-
-        assertThat(reportFile).exists();
-        ProjectPushReport loaded = ProjectPushReport.load(reportFile);
-        assertThat(loaded.artifacts()).hasSize(1);
-        assertThat(loaded.artifacts().getFirst().name()).isEqualTo("my-app-report");
+        assertThat(report.artifacts()).extracting(ProjectTemplate::ref).containsExactly(
+                "%s/test/all/alpha:2.0.0".formatted(registryUrl), "%s/test/all/beta:2.0.0".formatted(registryUrl));
+        assertThat(ProjectPushReport.load(reportFile)).isEqualTo(report);
+        assertThat(registry.getManifest(ContainerRef.parse(report.artifacts().getFirst().pinnedRef())).getAnnotations())
+                .containsEntry("org.opencontainers.image.title", "alpha");
     }
 
     @Test
-    void publishDoesNotSaveReportFileWhenReportFileNameIsAbsent() throws IOException {
-        publisher.publish(pushArguments("my-app-no-report", "1.0.0"));
+    void publishAllChecksEveryConfigurationBeforePublishing() throws IOException {
+        Path parent = Files.createDirectory(tempDir.resolve("templates"));
+        createTemplate(parent, "alpha");
+        Files.createDirectory(parent.resolve("broken"));
+        Files.writeString(parent.resolve("broken").resolve(ProjectConfigParser.CONFIG_FILE_NAME), "name: [not, valid");
 
-        assertThat(projectDir.resolve(ProjectPushReport.DEFAULT_FILENAME)).doesNotExist();
+        assertThatThrownBy(() -> publisher.publishAll(parent, "%s/test/checked".formatted(registryUrl), "1.0.0", Map.of(), null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Failed to parse project.yml");
+        assertThatThrownBy(() -> registry.getManifest(ContainerRef.parse("%s/test/checked/alpha:1.0.0".formatted(registryUrl))))
+                .isInstanceOf(OrasException.class);
     }
 
-    private ProjectPushArguments pushArguments(String name, String tag) {
-        return ProjectPushArguments.builder()
-                .ref("%s/test/%s".formatted(registryUrl, name))
-                .tag(tag)
-                .annotations(Map.of())
-                .projectPath(projectDir)
-                .build();
+    @Test
+    void publishAllRejectsTwoTemplatesWithTheSameName() throws IOException {
+        Path parent = Files.createDirectory(tempDir.resolve("templates"));
+        createTemplate(parent, "alpha");
+        Path copy = Files.createDirectory(parent.resolve("alpha-copy"));
+        Files.copy(parent.resolve("alpha").resolve(ProjectConfigParser.CONFIG_FILE_NAME), copy.resolve(ProjectConfigParser.CONFIG_FILE_NAME));
+
+        assertThatThrownBy(() -> publisher.publishAll(parent, "%s/test/dup".formatted(registryUrl), "1.0.0", Map.of(), null))
+                .isInstanceOf(CliException.class)
+                .hasMessageContaining("Two templates are named 'alpha'");
+    }
+
+    @Test
+    void publishAllWritesReportOfWhatWasPublishedWhenATemplateFails() throws IOException {
+        Path parent = Files.createDirectory(tempDir.resolve("templates"));
+        createTemplate(parent, "alpha");
+        // A name that is not a valid repository name: the registry refuses it.
+        createTemplate(parent, "beta");
+        Files.writeString(parent.resolve("beta").resolve(ProjectConfigParser.CONFIG_FILE_NAME), """
+                schemaVersion: "1"
+                name: Not_A_Valid_Repository
+                description: Refused by the registry
+                """);
+        Path reportFile = tempDir.resolve("push-report.json");
+
+        assertThatThrownBy(() -> publisher.publishAll(parent, "%s/test/partial".formatted(registryUrl), "1.0.0", Map.of(), reportFile))
+                .isInstanceOf(RuntimeException.class);
+
+        assertThat(ProjectPushReport.load(reportFile).artifacts()).extracting(ProjectTemplate::name).containsExactly("alpha");
+        assertThat(console.err()).contains("Published 1 of 2 templates.");
+    }
+
+    @Test
+    void publishAllFailsWhenThereIsNoTemplate() {
+        assertThatThrownBy(() -> publisher.publishAll(projectDir, "%s/test/none".formatted(registryUrl), "1.0.0", Map.of(), null))
+                .isInstanceOf(CliException.class)
+                .hasMessageContaining("No template found");
+    }
+
+    private ContainerRef ref(String name, String tag) {
+        return ContainerRef.parse("%s/test/%s".formatted(registryUrl, name)).withTag(tag);
+    }
+
+    private static Path createTemplate(Path parent, String name) throws IOException {
+        Path directory = Files.createDirectory(parent.resolve(name));
+        Files.writeString(directory.resolve("README.md"), "# " + name);
+        Files.writeString(directory.resolve(ProjectConfigParser.CONFIG_FILE_NAME), """
+                schemaVersion: "1"
+                name: %s
+                description: Template %s
+                type: service
+                license: Apache-2.0
+                labels: [java, spring]
+                """.formatted(name, name));
+        return directory;
     }
 
 }

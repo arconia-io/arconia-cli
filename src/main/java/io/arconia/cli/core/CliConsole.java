@@ -31,6 +31,11 @@ public interface CliConsole {
     void error(String message);
 
     /**
+     * Prints the given warning: something the user should know about that does not stop the command.
+     */
+    void warn(String message);
+
+    /**
      * Prints an empty line.
      */
     void newLine();

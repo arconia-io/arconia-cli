@@ -123,8 +123,13 @@ Publish a project template as an OCI artifact. Exactly one of `--ref` or `--base
 ----
 arconia template push --ref ghcr.io/arconia-io/arconia-templates/server-http
 arconia template push --ref ghcr.io/arconia-io/arconia-templates/server-http --tag 1.0.0
+arconia template push --ref ghcr.io/arconia-io/arconia-templates/server-http:1.0.0
 arconia template push --base-ref ghcr.io/arconia-io/arconia-templates --output-report
 ----
+
+The tag can be part of `--ref` or given with `--tag`. With `--base-ref`, which must not have a tag, every template found is published to `<base-ref>/<template name>` with the tag of `--tag`.
+
+With `--base-ref`, the CLI reads the `project.yml` of every template before it publishes anything, and stops if one is not valid or two templates have the same name. If a template cannot be published, the command fails, and the report (when requested) lists the templates published before it.
 
 **Options**
 
@@ -145,8 +150,8 @@ arconia template push --base-ref ghcr.io/arconia-io/arconia-templates --output-r
 |Path to the template directory, or with `--base-ref`: the parent directory to discover templates in.
 
 |`--tag`
-|`latest`
-|The version tag (e.g. `latest`, semantic version number, commit sha).
+|
+|The version tag (e.g. a semantic version number or a commit sha). Defaults to the tag of `--ref` or, without one, to `latest`. Giving two different tags is an error.
 
 |`--annotation`
 |

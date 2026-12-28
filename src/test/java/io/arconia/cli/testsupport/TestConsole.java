@@ -63,6 +63,11 @@ public final class TestConsole implements CliConsole {
     }
 
     @Override
+    public void warn(String message) {
+        err.append("Warning: ").append(message).append(System.lineSeparator());
+    }
+
+    @Override
     public void error(String message) {
         err.append(message).append(System.lineSeparator());
     }

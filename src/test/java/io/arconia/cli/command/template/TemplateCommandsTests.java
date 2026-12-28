@@ -98,7 +98,7 @@ class TemplateCommandsTests {
                 .contains("--ref=<ref> | --base-ref=<base-ref>")
                 .contains("--path")
                 .contains("--tag")
-                .contains("Default: latest")
+                .contains("to 'latest'")
                 .contains("--annotation")
                 .contains("--output-report")
                 .contains("template-push-report.json")
@@ -180,6 +180,30 @@ class TemplateCommandsTests {
 
         assertThat(exitCode).isEqualTo(1);
         assertThat(output.getErr()).contains("project.yml not found in directory").doesNotContain("Unexpected error");
+    }
+
+    @Test
+    void pushWithDifferentTagsInRefAndOptionIsAUsageError(CapturedOutput output) {
+        int exitCode = ArconiaCliRunner.run("template", "push", "--ref", "localhost:1/acme/app:2.0.0", "--tag", "3.0.0");
+
+        assertThat(exitCode).isEqualTo(2);
+        assertThat(output.getErr()).contains("has the tag '2.0.0', but --tag is '3.0.0'");
+    }
+
+    @Test
+    void pushWithDigestInRefIsAUsageError(CapturedOutput output) {
+        int exitCode = ArconiaCliRunner.run("template", "push", "--ref", "localhost:1/acme/app@sha256:abc");
+
+        assertThat(exitCode).isEqualTo(2);
+        assertThat(output.getErr()).contains("has a digest");
+    }
+
+    @Test
+    void pushWithTagInBaseRefIsAUsageError(CapturedOutput output) {
+        int exitCode = ArconiaCliRunner.run("template", "push", "--base-ref", "localhost:1/acme/templates:1.0.0");
+
+        assertThat(exitCode).isEqualTo(2);
+        assertThat(output.getErr()).contains("--base-ref must not have a tag or a digest");
     }
 
 }

@@ -137,6 +137,16 @@ class BaseCommandTests {
     }
 
     @Test
+    void whenRegistryAnswersUnexpectedlyThenDoNotBlameTheNetwork(CapturedOutput output) {
+        int exitCode = run("fail", "--registry-status", "0");
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(output.getErr())
+                .contains("The OCI registry returned something unexpected: Expected index")
+                .doesNotContain("Cannot reach");
+    }
+
+    @Test
     void whenOtherRegistryFailureThenReportStatus(CapturedOutput output) {
         int exitCode = run("fail", "--registry-status", "500");
 
@@ -219,6 +229,12 @@ class BaseCommandTests {
         protected void run(CliConsole console, CommandInvocation invocation) {
             if (invalidValue) {
                 throw new IllegalArgumentException("Invalid reference 'not a reference'");
+            }
+            if (registryStatus != null && registryStatus == -1) {
+                throw new land.oras.exception.OrasException("Unable to create HTTP request", new java.net.ConnectException("Connection refused"));
+            }
+            if (registryStatus != null && registryStatus == 0) {
+                throw new land.oras.exception.OrasException("Expected index but got application/vnd.oci.image.manifest.v1+json");
             }
             if (registryStatus != null) {
                 throw new land.oras.exception.OrasException(registryStatus, "Response code: " + registryStatus);

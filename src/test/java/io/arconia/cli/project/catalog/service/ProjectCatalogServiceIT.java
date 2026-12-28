@@ -26,6 +26,7 @@ import io.arconia.cli.core.CliException;
 import io.arconia.cli.artifact.ArtifactInfo;
 import io.arconia.cli.artifact.ArtifactMediaTypes;
 import io.arconia.cli.artifact.ArtifactPublisher;
+import io.arconia.cli.project.ProjectTemplate;
 import io.arconia.cli.testsupport.TestConsole;
 import io.arconia.cli.project.oci.ProjectAnnotations;
 import io.arconia.cli.project.oci.ProjectConfig;
@@ -38,6 +39,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Integration tests for {@link ProjectCatalogService}.
  */
 class ProjectCatalogServiceIT extends OciIntegrationTests {
+
+    private static final ArtifactType CATALOG_TYPE = ArtifactType.from(ProjectMediaTypes.PROJECT_CATALOG_ARTIFACT_TYPE);
 
     @TempDir
     Path tempDir;
@@ -61,6 +64,9 @@ class ProjectCatalogServiceIT extends OciIntegrationTests {
 
         console = new TestConsole();
         service = new ProjectCatalogService(registry, console);
+
+        // Keep the tests away from the built-in catalog, which is fetched from the network.
+        ProjectCatalogRegistry.load().withBuiltInCatalogDismissed(true).save();
     }
 
     @AfterEach
@@ -78,7 +84,7 @@ class ProjectCatalogServiceIT extends OciIntegrationTests {
         Index cached = ProjectCatalogCache.load("spring-templates");
         assertThat(cached).isNotNull();
 
-        ProjectCatalogRegistry.CatalogEntry entry = ProjectCatalogRegistry.findCatalog("spring-templates");
+        ProjectCatalogRegistry.CatalogEntry entry = ProjectCatalogRegistry.load().find("spring-templates");
         assertThat(entry).isNotNull();
         assertThat(entry.name()).isEqualTo("spring-templates");
         assertThat(entry.ref()).isEqualTo(catalogRef);
@@ -95,23 +101,105 @@ class ProjectCatalogServiceIT extends OciIntegrationTests {
         Index cached = ProjectCatalogCache.load("data-templates");
         assertThat(cached).isNull();
 
-        ProjectCatalogRegistry.CatalogEntry entry = ProjectCatalogRegistry.findCatalog("data-templates");
+        ProjectCatalogRegistry.CatalogEntry entry = ProjectCatalogRegistry.load().find("data-templates");
         assertThat(entry).isNull();
     }
 
     @Test
-    void removeCatalogIsIdempotentWhenNotPresent() throws IOException {
-        service.removeCatalog("nonexistent-catalog");
+    void removeCatalogFailsWhenNotRegistered() {
+        assertThatThrownBy(() -> service.removeCatalog("nonexistent-catalog"))
+                .isInstanceOf(CliException.class)
+                .hasMessage("Catalog 'nonexistent-catalog' is not registered.");
+    }
 
-        ProjectCatalogRegistry.CatalogEntry entry = ProjectCatalogRegistry.findCatalog("nonexistent-catalog");
-        assertThat(entry).isNull();
+    @Test
+    void removeBuiltInCatalogBeforeItWasRegisteredDismissesIt() throws IOException {
+        ProjectCatalogRegistry.load().withBuiltInCatalogDismissed(false).save();
+
+        service.removeCatalog(ProjectCatalogService.BUILT_IN_CATALOG_NAME);
+
+        assertThat(ProjectCatalogRegistry.load().builtInCatalogDismissed()).isTrue();
+    }
+
+    @Test
+    void addCatalogRejectsAnIndexThatIsNotACatalog() throws IOException {
+        ContainerRef notACatalog = ContainerRef.parse("%s/test/catalogs/not-a-catalog".formatted(registryUrl)).withTag("1.0.0");
+        registry.pushIndex(notACatalog, Index.fromManifests(List.of()));
+
+        assertThatThrownBy(() -> service.addCatalog("not-a-catalog", notACatalog.toString()))
+                .isInstanceOf(CliException.class)
+                .hasMessageContaining("is not a template catalog");
+        assertThat(ProjectCatalogRegistry.load().find("not-a-catalog")).isNull();
+        assertThat(ProjectCatalogCache.load("not-a-catalog")).isNull();
+    }
+
+    @Test
+    void addCatalogRejectsATemplate() throws IOException {
+        pushCatalogWithProjects("template-as-catalog", "1.0.0");
+
+        assertThatThrownBy(() -> service.addCatalog("wrong", "%s/test/catalogs/template-as-catalog:my-api-1.0.0".formatted(registryUrl)))
+                .isInstanceOf(CliException.class)
+                .hasMessageContaining("as a template catalog");
+        assertThat(ProjectCatalogRegistry.load().find("wrong")).isNull();
+    }
+
+    @Test
+    void findTemplateReturnsTheTemplateWithItsDigest() throws IOException {
+        service.addCatalog("with-projects", pushCatalogWithProjects("find-templates", "1.0.0"));
+
+        ProjectTemplate template = service.findTemplate("my-web");
+
+        assertThat(template.ref()).isEqualTo("ghcr.io/org/projects/my-web:2.0.0");
+        assertThat(template.labels()).containsExactly("typescript", "react");
+        assertThat(template.pinnedRef()).isEqualTo("ghcr.io/org/projects/my-web@" + template.digest());
+    }
+
+    @Test
+    void findTemplateFailsWhenNoCatalogHasIt() throws IOException {
+        service.addCatalog("with-projects", pushCatalogWithProjects("find-none-templates", "1.0.0"));
+
+        assertThatThrownBy(() -> service.findTemplate("unknown"))
+                .isInstanceOf(CliException.class)
+                .hasMessageContaining("Template 'unknown' not found in the registered catalogs");
+    }
+
+    @Test
+    void listAllCatalogsSkipsACatalogWithoutLocalCopy() throws IOException {
+        service.addCatalog("first", pushCatalogWithProjects("list-all-first", "1.0.0"));
+        service.addCatalog("second", pushEmptyCatalog("list-all-second", "1.0.0"));
+        ProjectCatalogCache.delete("first");
+
+        service.listAllCatalogs();
+
+        assertThat(console.err()).contains("No local copy of catalog 'first'");
+        assertThat(console.out()).contains("second (");
+    }
+
+    @Test
+    void updateAllCatalogsContinuesAfterAFailure() throws IOException {
+        String good = pushEmptyCatalog("update-all-good", "1.0.0");
+        service.addCatalog("good", good);
+        ProjectCatalogRegistry.load()
+                .with(new ProjectCatalogRegistry.CatalogEntry("gone", "%s/test/catalogs/does-not-exist:latest".formatted(registryUrl),
+                        "sha256:0000", java.time.Instant.EPOCH))
+                .with(ProjectCatalogRegistry.load().find("good"))
+                .save();
+        ProjectCatalogCache.delete("good");
+
+        assertThatThrownBy(() -> service.updateAllCatalogs())
+                .isInstanceOf(CliException.class)
+                .hasMessage("Could not update 1 of 2 catalogs: gone");
+
+        assertThat(console.err()).contains("Cannot update catalog 'gone'");
+        assertThat(ProjectCatalogCache.load("good")).isNotNull();
+        assertThat(ProjectCatalogRegistry.load().catalogs()).hasSize(2);
     }
 
     @Test
     void updateCatalogRefreshesRegistryAndCache() throws IOException {
         String refV1 = pushEmptyCatalog("update-templates", "1.0.0");
         service.addCatalog("update-templates", refV1);
-        ProjectCatalogRegistry.CatalogEntry catalogV1 = ProjectCatalogRegistry.findCatalog("update-templates");
+        ProjectCatalogRegistry.CatalogEntry catalogV1 = ProjectCatalogRegistry.load().find("update-templates");
         assertThat(catalogV1).isNotNull();
         String digestV1 = catalogV1.digest();
 
@@ -122,7 +210,7 @@ class ProjectCatalogServiceIT extends OciIntegrationTests {
         Index cached = ProjectCatalogCache.load("update-templates");
         assertThat(cached).isNotNull();
 
-        ProjectCatalogRegistry.CatalogEntry entry = ProjectCatalogRegistry.findCatalog("update-templates");
+        ProjectCatalogRegistry.CatalogEntry entry = ProjectCatalogRegistry.load().find("update-templates");
         assertThat(entry).isNotNull();
         assertThat(entry.ref()).isEqualTo(refV2);
         assertThat(entry.digest()).startsWith("sha256:");
@@ -138,7 +226,7 @@ class ProjectCatalogServiceIT extends OciIntegrationTests {
 
         service.updateCatalog("update-versioned");
 
-        assertThat(ProjectCatalogRegistry.findCatalog("update-versioned").ref()).isEqualTo(refV2);
+        assertThat(ProjectCatalogRegistry.load().find("update-versioned").ref()).isEqualTo(refV2);
     }
 
     @Test
@@ -149,7 +237,7 @@ class ProjectCatalogServiceIT extends OciIntegrationTests {
 
         service.updateCatalog("update-highest");
 
-        assertThat(ProjectCatalogRegistry.findCatalog("update-highest").ref()).isEqualTo(refV2);
+        assertThat(ProjectCatalogRegistry.load().find("update-highest").ref()).isEqualTo(refV2);
     }
 
     @Test
@@ -157,12 +245,12 @@ class ProjectCatalogServiceIT extends OciIntegrationTests {
         pushEmptyCatalog("update-moving", "1.0.0");
         String latestRef = pushCatalogWithAnnotations("update-moving", "latest", Map.of("key", "first"));
         service.addCatalog("update-moving", latestRef);
-        String firstDigest = ProjectCatalogRegistry.findCatalog("update-moving").digest();
+        String firstDigest = ProjectCatalogRegistry.load().find("update-moving").digest();
         pushCatalogWithAnnotations("update-moving", "latest", Map.of("key", "second"));
 
         service.updateCatalog("update-moving");
 
-        ProjectCatalogRegistry.CatalogEntry entry = ProjectCatalogRegistry.findCatalog("update-moving");
+        ProjectCatalogRegistry.CatalogEntry entry = ProjectCatalogRegistry.load().find("update-moving");
         assertThat(entry.ref()).isEqualTo(latestRef);
         assertThat(entry.digest()).isNotEqualTo(firstDigest);
     }
@@ -174,7 +262,7 @@ class ProjectCatalogServiceIT extends OciIntegrationTests {
                 .hasMessageContaining("nonexistent-catalog")
                 .hasMessageContaining("not registered");
 
-        ProjectCatalogRegistry.CatalogEntry entry = ProjectCatalogRegistry.findCatalog("nonexistent-catalog");
+        ProjectCatalogRegistry.CatalogEntry entry = ProjectCatalogRegistry.load().find("nonexistent-catalog");
         assertThat(entry).isNull();
     }
 
@@ -185,7 +273,7 @@ class ProjectCatalogServiceIT extends OciIntegrationTests {
                 .hasMessageContaining("nonexistent-catalog")
                 .hasMessageContaining("not registered");
 
-        ProjectCatalogRegistry.CatalogEntry entry = ProjectCatalogRegistry.findCatalog("nonexistent-catalog");
+        ProjectCatalogRegistry.CatalogEntry entry = ProjectCatalogRegistry.load().find("nonexistent-catalog");
         assertThat(entry).isNull();
     }
 
@@ -230,14 +318,14 @@ class ProjectCatalogServiceIT extends OciIntegrationTests {
     private String pushEmptyCatalog(String name, String tag) {
         String ref = "%s/test/catalogs/%s".formatted(registryUrl, name);
         ContainerRef containerRef = ContainerRef.parse(ref).withTag(tag);
-        registry.pushIndex(containerRef, Index.fromManifests(List.of()));
+        registry.pushIndex(containerRef, Index.fromManifests(List.of()).withArtifactType(CATALOG_TYPE));
         return ref + ":" + tag;
     }
 
     private String pushCatalogWithAnnotations(String name, String tag, Map<String, String> annotations) {
         String ref = "%s/test/catalogs/%s".formatted(registryUrl, name);
         ContainerRef containerRef = ContainerRef.parse(ref).withTag(tag);
-        registry.pushIndex(containerRef, Index.fromManifests(List.of()).withAnnotations(annotations));
+        registry.pushIndex(containerRef, Index.fromManifests(List.of()).withArtifactType(CATALOG_TYPE).withAnnotations(annotations));
         return "%s/%s:%s".formatted(containerRef.getRegistry(), containerRef.getFullRepository(), tag);
     }
 
@@ -268,6 +356,7 @@ class ProjectCatalogServiceIT extends OciIntegrationTests {
         String ref = "%s/%s".formatted(registryUrl, catalogRepo);
         ContainerRef containerRef = ContainerRef.parse(ref).withTag(tag);
         Index index = Index.fromManifests(List.of(project1, project2))
+                .withArtifactType(CATALOG_TYPE)
                 .withAnnotations(Map.of(ArtifactAnnotations.OCI_DESCRIPTION, "A catalog with projects"));
         registry.pushIndex(containerRef, index);
         return "%s/%s:%s".formatted(containerRef.getRegistry(), containerRef.getFullRepository(), tag);

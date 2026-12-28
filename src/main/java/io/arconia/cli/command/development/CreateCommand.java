@@ -68,12 +68,7 @@ public class CreateCommand extends BaseCommand {
         }
 
         var projectCreator = new ProjectCreator(ArtifactRegistry.create(registryOptions), console);
-        var arguments = ProjectCreateArguments.builder()
-                .name(name)
-                .group(group)
-                .description(description)
-                .packageName(packageName)
-                .build();
+        var arguments = checkUsage(() -> ProjectCreateArguments.of(name, description, group, packageName));
         projectCreator.create(arguments, template, IoUtils.getProjectPath(path));
     }
 

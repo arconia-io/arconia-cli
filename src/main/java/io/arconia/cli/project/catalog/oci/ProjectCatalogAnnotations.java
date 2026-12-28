@@ -26,7 +26,7 @@ public final class ProjectCatalogAnnotations {
 
         annotations.put(ArtifactAnnotations.OCI_TITLE, arguments.name());
         annotations.put(ArtifactAnnotations.OCI_DESCRIPTION, arguments.description());
-        annotations.put(ArtifactAnnotations.OCI_VERSION, arguments.tag());
+        annotations.put(ArtifactAnnotations.OCI_VERSION, arguments.ref().getTag());
 
         String remoteUrl = GitUtils.getRemoteUrl(projectDirectory);
         if (StringUtils.hasText(remoteUrl)) {

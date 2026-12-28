@@ -75,6 +75,12 @@ public final class TerminalConsole implements CliConsole {
     }
 
     @Override
+    public void warn(String message) {
+        err.println("Warning: %s".formatted(message));
+        err.flush();
+    }
+
+    @Override
     public void error(String message) {
         err.println(style(BOLD_RED, "Error: %s".formatted(message)));
         err.flush();

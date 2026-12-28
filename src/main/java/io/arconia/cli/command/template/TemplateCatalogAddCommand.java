@@ -1,7 +1,5 @@
 package io.arconia.cli.command.template;
 
-import java.io.IOException;
-
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.invocation.CommandInvocation;
 import org.aesh.command.option.CompletionFallback;
@@ -12,7 +10,6 @@ import io.arconia.cli.artifact.ArtifactRegistry;
 import io.arconia.cli.command.BaseCommand;
 import io.arconia.cli.command.options.RegistryOptions;
 import io.arconia.cli.core.CliConsole;
-import io.arconia.cli.core.CliException;
 import io.arconia.cli.project.catalog.service.ProjectCatalogService;
 import io.arconia.cli.utils.IoUtils;
 
@@ -37,16 +34,9 @@ public class TemplateCatalogAddCommand extends BaseCommand {
     public RegistryOptions registryOptions;
 
     @Override
-    protected void run(CliConsole console, CommandInvocation invocation) {
+    protected void run(CliConsole console, CommandInvocation invocation) throws Exception {
         checkUsage(() -> IoUtils.requireSimpleName(catalogName, "catalog name"));
-
-        try {
-            var catalogService = new ProjectCatalogService(ArtifactRegistry.create(registryOptions), console);
-            catalogService.addCatalog(catalogName, catalogRef);
-        }
-        catch (IOException ex) {
-            throw new CliException("Failed to add catalog: %s".formatted(ex.getMessage()), ex);
-        }
+        new ProjectCatalogService(ArtifactRegistry.create(registryOptions), console).addCatalog(catalogName, catalogRef);
     }
 
 }

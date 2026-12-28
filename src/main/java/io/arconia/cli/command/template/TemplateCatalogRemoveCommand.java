@@ -1,7 +1,5 @@
 package io.arconia.cli.command.template;
 
-import java.io.IOException;
-
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.invocation.CommandInvocation;
 import org.aesh.command.option.CompletionFallback;
@@ -12,7 +10,6 @@ import io.arconia.cli.artifact.ArtifactRegistry;
 import io.arconia.cli.command.BaseCommand;
 import io.arconia.cli.command.options.RegistryOptions;
 import io.arconia.cli.core.CliConsole;
-import io.arconia.cli.core.CliException;
 import io.arconia.cli.project.catalog.service.ProjectCatalogService;
 
 /**
@@ -34,14 +31,8 @@ public class TemplateCatalogRemoveCommand extends BaseCommand {
     public RegistryOptions registryOptions;
 
     @Override
-    protected void run(CliConsole console, CommandInvocation invocation) {
-        try {
-            var catalogService = new ProjectCatalogService(ArtifactRegistry.create(registryOptions), console);
-            catalogService.removeCatalog(catalogName);
-        }
-        catch (IOException ex) {
-            throw new CliException("Failed to remove catalog: %s".formatted(ex.getMessage()), ex);
-        }
+    protected void run(CliConsole console, CommandInvocation invocation) throws Exception {
+        new ProjectCatalogService(ArtifactRegistry.create(registryOptions), console).removeCatalog(catalogName);
     }
 
 }

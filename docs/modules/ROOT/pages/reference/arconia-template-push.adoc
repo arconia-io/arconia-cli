@@ -28,9 +28,7 @@ Path to the template directory or, with --base-ref, the parent directory to disc
 Defaults to the current working directory
 
 *--tag*=<tag>::
-The version tag (e.g. 'latest', semantic version number, commit sha)
-+
-Default: `latest`
+The version tag (e.g. a semantic version number or a commit sha). Defaults to the tag of --ref or, without one, to 'latest'
 
 *--annotation*=<annotation>::
 Additional annotation in key=value format (e.g. --annotation org.opencontainers.image.vendor=arconia). Repeat the option for more annotations

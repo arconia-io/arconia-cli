@@ -85,14 +85,14 @@ class ProjectCatalogCacheTests {
     void whenResolveCacheFileCatalogNameIsNullThenThrow() {
         assertThatThrownBy(() -> ProjectCatalogCache.resolveCacheFileForCatalog(null))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("catalogName cannot be empty");
+                .hasMessageContaining("catalogName cannot be null or empty");
     }
 
     @Test
     void whenResolveCacheFileCatalogNameIsEmptyThenThrow() {
         assertThatThrownBy(() -> ProjectCatalogCache.resolveCacheFileForCatalog(""))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("catalogName cannot be empty");
+                .hasMessageContaining("catalogName cannot be null or empty");
     }
 
     @Test

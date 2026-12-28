@@ -2,11 +2,17 @@
 
 The `arconia template catalog` command manages catalogs of project templates. Catalogs are OCI indexes that group available templates and their locations, making them easy to discover and share.
 
+== The Built-in Catalog
+
+The CLI comes with a built-in catalog, `arconia-templates` (`ghcr.io/arconia-io/arconia-templates/catalog`). It is fetched from the registry and registered the first time the registered catalogs are needed: by `arconia template list`, by `arconia template catalog update` without a name, and by `arconia create` with a short template name. If it cannot be fetched, the command prints a warning and continues with the other catalogs.
+
+To stop using it, run `arconia template catalog remove --name arconia-templates`: it is not registered again unless you add it back with `arconia template catalog add`.
+
 == Commands
 
 === `add`
 
-Register a template catalog with the Arconia CLI configuration and fetch its contents into the local cache.
+Register a template catalog with the Arconia CLI configuration and fetch its contents into the local cache. The reference must point to a catalog published with `arconia template catalog push`: anything else is refused.
 
 [source,shell]
 ----
@@ -52,7 +58,7 @@ arconia template catalog add \
 
 === `update`
 
-Update a registered template catalog or all registered catalogs.
+Update a registered template catalog or all registered catalogs. When all catalogs are updated, one that cannot be updated does not stop the others: the command reports it, updates the rest and exits with a failure.
 
 A catalog registered with a version (for example `ghcr.io/arconia-io/arconia-templates/catalog:1.0.0`) moves to the newest stable version available in its repository, never to an older version or a pre-release. A catalog registered with any other tag (for example `latest`, or no tag at all) stays on that tag, and its cached content is refreshed when the tag points to something new. A catalog registered with a digest is fixed and only has its cache refreshed.
 
@@ -135,7 +141,9 @@ arconia template catalog remove --name arconia-project-templates
 
 === `push`
 
-Publish a template catalog as an OCI artifact. At least one of `--from-report` or `--template` must be provided.
+Publish a template catalog as an OCI artifact. At least one of `--from-report` or `--template` must be provided. When both are given, the catalog lists the templates of the report and the ones given with `--template`.
+
+The CLI looks up every template in the registry and records its digest in the catalog, so `arconia create` later downloads exactly what the catalog was published with, even if a template tag is published again. Templates from a report are looked up by the digest in the report. A catalog can list each template name once.
 
 NOTE: This command is intended for template authors who publish catalogs to OCI registries.
 
@@ -173,8 +181,8 @@ arconia template catalog push \
 |A short description of the catalog.
 
 |`--tag`
-|`latest`
-|The version tag (e.g. `latest`, semantic version number, commit sha).
+|
+|The version tag (e.g. a semantic version number or a commit sha). Defaults to the tag of `--ref` or, without one, to `latest`. Giving two different tags is an error.
 
 |`--from-report`
 |`template-push-report.json`

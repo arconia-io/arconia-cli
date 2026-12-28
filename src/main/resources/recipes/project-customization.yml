@@ -8,28 +8,28 @@ recipeList:
       propertyKey: "spring.application.name"
       newPropertyValue: "${{name}}"
   - org.openrewrite.java.ChangePackage:
-      oldPackageName: ${{oldPackageName}}
-      newPackageName: ${{packageName}}
+      oldPackageName: "${{oldPackageName}}"
+      newPackageName: "${{packageName}}"
       recursive: true
 
   # Maven
   - org.openrewrite.xml.ChangeTagValue:
       elementName: /project/groupId
-      newValue: ${{group}}
+      newValue: "${{group}}"
   - org.openrewrite.xml.ChangeTagValue:
       elementName: /project/artifactId
-      newValue: ${{name}}
+      newValue: "${{name}}"
   - org.openrewrite.xml.ChangeTagValue:
       elementName: /project/name
-      newValue: ${{name}}
+      newValue: "${{name}}"
   - org.openrewrite.xml.ChangeTagValue:
       elementName: /project/description
-      newValue: ${{description}}
+      newValue: "${{description}}"
 
   # Gradle (gradle.properties)
   - org.openrewrite.properties.ChangePropertyValue:
       propertyKey: group
-      newValue: ${{group}}
+      newValue: "${{group}}"
       fileMatcher: "**/gradle.properties"
 
   # Gradle (build.gradle / build.gradle.kts)
@@ -41,7 +41,7 @@ recipeList:
       filePattern: "**/build.gradle*"
   - org.openrewrite.text.FindAndReplace:
       find: "^(\\s*description\\s*=\\s*)['\"].*?['\"]"
-      replace: "$1\"${{description}}\""
+      replace: "$1\"${{gradleDescription}}\""
       regex: true
       multiline: true
       filePattern: "**/build.gradle*"

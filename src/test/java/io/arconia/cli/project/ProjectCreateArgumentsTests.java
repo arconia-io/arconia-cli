@@ -1,6 +1,9 @@
 package io.arconia.cli.project;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -11,79 +14,58 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ProjectCreateArgumentsTests {
 
     @Test
-    void buildsSuccessfullyWithAllFields() {
-        ProjectCreateArguments args = ProjectCreateArguments.builder()
-                .name("my-app")
-                .description("A test application")
-                .group("io.example")
-                .packageName("io.example.myapp")
-                .build();
+    void givenValuesAreKept() {
+        var arguments = ProjectCreateArguments.of("my-app", "My application", "io.example", "io.example.app");
 
-        assertThat(args.name()).isEqualTo("my-app");
-        assertThat(args.description()).isEqualTo("A test application");
-        assertThat(args.group()).isEqualTo("io.example");
-        assertThat(args.packageName()).isEqualTo("io.example.myapp");
+        assertThat(arguments).isEqualTo(new ProjectCreateArguments("my-app", "My application", "io.example", "io.example.app"));
     }
 
     @Test
-    void descriptionDefaultsToNameWhenNotProvided() {
-        ProjectCreateArguments args = ProjectCreateArguments.builder()
-                .name("my-app")
-                .group("io.example")
-                .build();
-
-        assertThat(args.description()).isEqualTo("my-app");
+    void descriptionDefaultsToTheName() {
+        assertThat(ProjectCreateArguments.of("my-app", null, "io.example", null).description()).isEqualTo("my-app");
+        assertThat(ProjectCreateArguments.of("my-app", " ", "io.example", null).description()).isEqualTo("my-app");
     }
 
-    @Test
-    void descriptionDefaultsToNameWhenEmpty() {
-        ProjectCreateArguments args = ProjectCreateArguments.builder()
-                .name("my-app")
-                .description("")
-                .group("io.example")
-                .build();
-
-        assertThat(args.description()).isEqualTo("my-app");
+    @ParameterizedTest
+    @CsvSource({
+            "demo, com.example, com.example.demo",
+            "my-app, com.example, com.example.myapp",
+            "My.App_2, com.example, com.example.my.app_2",
+            "2048, com.example, com.example._2048",
+            "demo, com.my-company, com.mycompany.demo",
+    })
+    void packageNameDefaultsToAValidPackageFromGroupAndName(String name, String group, String expectedPackageName) {
+        assertThat(ProjectCreateArguments.of(name, null, group, null).packageName()).isEqualTo(expectedPackageName);
     }
 
-    @Test
-    void packageNameDefaultsToGroupDotNameWhenNotProvided() {
-        ProjectCreateArguments args = ProjectCreateArguments.builder()
-                .name("my-app")
-                .group("io.example")
-                .build();
-
-        assertThat(args.packageName()).isEqualTo("io.example.my-app");
-    }
-
-    @Test
-    void packageNameDefaultsToGroupDotNameWhenEmpty() {
-        ProjectCreateArguments args = ProjectCreateArguments.builder()
-                .name("my-app")
-                .group("io.example")
-                .packageName("")
-                .build();
-
-        assertThat(args.packageName()).isEqualTo("io.example.my-app");
-    }
-
-    @Test
-    void whenNameIsNullThenThrow() {
-        assertThatThrownBy(() -> ProjectCreateArguments.builder()
-                .description("A test application")
-                .group("io.example")
-                .packageName("io.example.myapp")
-                .build())
+    @ParameterizedTest
+    @ValueSource(strings = { "com.example.my-app", "com..example", "1com.example", "com.example.", "com example" })
+    void invalidPackageNameIsRejected(String packageName) {
+        assertThatThrownBy(() -> ProjectCreateArguments.of("demo", null, "com.example", packageName))
                 .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("is not a valid Java package name");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "com example", "com/example", "\"com\"", "-com" })
+    void invalidGroupIsRejected(String group) {
+        assertThatThrownBy(() -> ProjectCreateArguments.of("demo", null, group, "com.example"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("is not a valid group ID");
+    }
+
+    @Test
+    void descriptionWithLineBreakIsRejected() {
+        assertThatThrownBy(() -> ProjectCreateArguments.of("demo", "one\ntwo", "com.example", null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("single line");
+    }
+
+    @Test
+    void nameAndGroupAreRequired() {
+        assertThatThrownBy(() -> ProjectCreateArguments.of("", null, "com.example", null))
                 .hasMessageContaining("name cannot be null or empty");
-    }
-
-    @Test
-    void whenGroupIsNullThenThrow() {
-        assertThatThrownBy(() -> ProjectCreateArguments.builder()
-                .name("my-app")
-                .build())
-                .isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> ProjectCreateArguments.of("demo", null, null, null))
                 .hasMessageContaining("group cannot be null or empty");
     }
 
