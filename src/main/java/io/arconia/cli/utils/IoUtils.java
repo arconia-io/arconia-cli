@@ -149,6 +149,20 @@ public final class IoUtils {
         return Files.createTempFile(prefix, suffix);
     }
 
+    /**
+     * Creates a temporary directory in the system temporary directory,
+     * accessible only by the current user where the file system supports it.
+     *
+     * @param prefix the prefix of the directory name
+     */
+    public static Path createSystemTempDirectory(String prefix) throws IOException {
+        Assert.hasText(prefix, "prefix cannot be null or empty");
+        if (isPosixFileSystem()) {
+            return Files.createTempDirectory(prefix, ownerOnlyDirPosixAttribute());
+        }
+        return Files.createTempDirectory(prefix);
+    }
+
     private static boolean isPosixFileSystem() {
         return FileSystems.getDefault().supportedFileAttributeViews().contains("posix");
     }

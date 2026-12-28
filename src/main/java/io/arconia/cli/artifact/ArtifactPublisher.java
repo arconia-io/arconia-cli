@@ -7,6 +7,8 @@ import java.nio.file.Path;
 import org.springframework.util.Assert;
 import org.springframework.util.FileSystemUtils;
 
+import io.arconia.cli.utils.IoUtils;
+
 import land.oras.LocalPath;
 import land.oras.Manifest;
 import land.oras.Registry;
@@ -33,7 +35,7 @@ public class ArtifactPublisher {
     public Manifest publish(ArtifactInfo artifactInfo) throws IOException {
         Assert.notNull(artifactInfo, "artifactInfo cannot be null");
 
-        Path stagingDirectory = Files.createTempDirectory("arconia-publish-");
+        Path stagingDirectory = IoUtils.createSystemTempDirectory("arconia-publish-");
         Path archive = null;
         try {
             Path content = ArtifactContent.stage(artifactInfo.path(), stagingDirectory);

@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -62,47 +63,47 @@ public final class GitUtils {
     @Nullable
     public static List<Path> listFiles(Path directory) {
         Assert.notNull(directory, "directory cannot be null");
+        String output = runGit(directory.toFile(), "ls-files", "--cached", "--others", "--exclude-standard", "-z");
+        if (output == null) {
+            return null;
+        }
+        return Arrays.stream(output.split("\u0000"))
+                .filter(file -> !file.isEmpty())
+                .map(Path::of)
+                .toList();
+    }
+
+    /**
+     * Runs a Git command and returns the first line of its output,
+     * or {@code null} if the command fails or prints nothing.
+     */
+    @Nullable
+    private static String executeGitCommand(File workingDir, String... args) {
+        String output = runGit(workingDir, args);
+        if (output == null || output.isBlank()) {
+            return null;
+        }
+        return output.strip().lines().findFirst().map(String::strip).orElse(null);
+    }
+
+    /**
+     * Runs a Git command and returns its standard output, or {@code null} if Git
+     * is not available or the command fails (e.g. outside a Git repository).
+     * <p>
+     * Git is looked up on the PATH, like the other tools the CLI delegates to.
+     */
+    @Nullable
+    private static String runGit(File workingDir, String... args) {
+        List<String> command = new ArrayList<>();
+        command.add("git");
+        command.addAll(Arrays.asList(args));
         try {
-            Process process = new ProcessBuilder()
-                    .command("git", "ls-files", "--cached", "--others", "--exclude-standard", "-z")
-                    .directory(directory.toFile())
+            Process process = new ProcessBuilder(command)
+                    .directory(workingDir)
                     .redirectError(ProcessBuilder.Redirect.DISCARD)
                     .start();
             String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            if (process.waitFor() != 0) {
-                return null;
-            }
-            return Arrays.stream(output.split("\u0000"))
-                    .filter(file -> !file.isEmpty())
-                    .map(Path::of)
-                    .toList();
-        } catch (IOException e) {
-            return null;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return null;
-        }
-    }
-
-    @Nullable
-    private static String executeGitCommand(File workingDir, String... args) {
-        String[] command = new String[args.length + 1];
-        command[0] = "git";
-        System.arraycopy(args, 0, command, 1, args.length);
-
-        try {
-            Process process = new ProcessBuilder()
-                    .command(command)
-                    .directory(workingDir)
-                    .redirectErrorStream(true)
-                    .start();
-            String output = new String(process.getInputStream().readAllBytes()).trim();
-            int exitCode = process.waitFor();
-            if (exitCode != 0 || output.isEmpty()) {
-                return null;
-            }
-            int newline = output.indexOf('\n');
-            return newline >= 0 ? output.substring(0, newline).trim() : output;
+            return process.waitFor() == 0 ? output : null;
         } catch (IOException e) {
             return null;
         } catch (InterruptedException e) {
