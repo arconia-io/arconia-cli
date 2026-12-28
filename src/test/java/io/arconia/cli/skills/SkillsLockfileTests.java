@@ -8,355 +8,128 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.arconia.cli.core.CliException;
 import io.arconia.cli.skills.SkillsLockfile.LockfileEntry;
 import io.arconia.cli.skills.SkillsLockfile.Source;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Unit tests for {@link SkillsLockfile}.
  */
 class SkillsLockfileTests {
 
+    private static final String DIGEST = "sha256:" + "a".repeat(64);
+
     @TempDir
-    Path tempDir;
+    Path projectRoot;
 
-    // --- builder ---
+    private static final LockfileEntry PULL_REQUEST = entry("pull-request", "1.2.0", null);
+    private static final LockfileEntry REVIEW = entry("review", "2.0.0", List.of(".claude/skills/review"));
 
     @Test
-    void builderCreatesLockfileWithDefaults() {
-        SkillsLockfile lockfile = SkillsLockfile.builder().build();
+    void loadReturnsEmptyLockfileWhenTheProjectHasNone() throws IOException {
+        SkillsLockfile lockfile = SkillsLockfile.load(projectRoot);
 
+        assertThat(lockfile.skills()).isEmpty();
         assertThat(lockfile.lockfileVersion()).isEqualTo(SkillsLockfile.CURRENT_VERSION);
-        assertThat(lockfile.skills()).isEmpty();
-        assertThat(lockfile.generatedAt()).isNotNull();
-    }
-
-    @Test
-    void mutatePrePopulatesBuilderFromExistingLockfile() {
-        var entry = testEntry("skill", "sha256:abc");
-        SkillsLockfile original = SkillsLockfile.builder().build().addOrUpdateEntry(entry);
-        SkillsLockfile copy = original.mutate().build();
-
-        assertThat(copy.lockfileVersion()).isEqualTo(original.lockfileVersion());
-        assertThat(copy.generatedAt()).isEqualTo(original.generatedAt());
-        assertThat(copy.skills()).hasSize(1);
-        assertThat(copy.skills().getFirst().name()).isEqualTo("skill");
-    }
-
-    // --- load ---
-
-    @Test
-    void loadReturnsEmptyWhenFileDoesNotExist() throws IOException {
-        SkillsLockfile lockfile = SkillsLockfile.load(tempDir);
-
-        assertThat(lockfile.skills()).isEmpty();
-    }
-
-    @Test
-    void loadParsesExistingFile() throws IOException {
-        Files.writeString(tempDir.resolve(SkillsLockfile.FILENAME), """
-            {
-              "lockfileVersion": 1,
-              "generatedAt": "2025-06-01T14:32:00Z",
-              "skills": [
-                {
-                  "name": "pull-request",
-                  "path": ".agents/skills/pull-request",
-                  "source": {
-                    "registry": "ghcr.io",
-                    "repository": "org/skills/pull-request",
-                    "tag": "1.2.0",
-                    "digest": "sha256:abc123",
-                    "ref": "ghcr.io/org/skills/pull-request:1.2.0@sha256:abc123"
-                  },
-                  "installedAt": "2025-06-01T14:32:00Z"
-                }
-              ]
-            }
-            """);
-
-        SkillsLockfile lockfile = SkillsLockfile.load(tempDir);
-
-        assertThat(lockfile.lockfileVersion()).isEqualTo(1);
-        assertThat(lockfile.skills()).hasSize(1);
-
-        var entry = lockfile.skills().getFirst();
-        assertThat(entry.name()).isEqualTo("pull-request");
-        assertThat(entry.path()).isEqualTo(".agents/skills/pull-request");
-        assertThat(entry.source().registry()).isEqualTo("ghcr.io");
-        assertThat(entry.source().repository()).isEqualTo("org/skills/pull-request");
-        assertThat(entry.source().tag()).isEqualTo("1.2.0");
-        assertThat(entry.source().digest()).isEqualTo("sha256:abc123");
-    }
-
-    // --- save ---
-
-    @Test
-    void saveWritesFileToProjectRoot() throws IOException {
-        var entry = testEntry("test-skill", "sha256:abc");
-
-        SkillsLockfile lockfile = SkillsLockfile.builder().build().addOrUpdateEntry(entry);
-        lockfile.save(tempDir);
-
-        Path lockfilePath = tempDir.resolve(SkillsLockfile.FILENAME);
-        assertThat(lockfilePath).exists();
-
-        String content = Files.readString(lockfilePath);
-        assertThat(content).contains("test-skill");
-        assertThat(content).contains("sha256:abc");
+        assertThat(projectRoot.resolve("skills.lock.json")).doesNotExist();
     }
 
     @Test
     void saveAndLoadRoundTrip() throws IOException {
-        var source = Source.builder()
-            .registry("ghcr.io")
-            .repository("org/my-skill")
-            .tag("2.0.0")
-            .digest("sha256:def456")
-            .ref("ghcr.io/org/my-skill:2.0.0@sha256:def456")
-            .build();
-        var entry = LockfileEntry.builder()
-            .name("my-skill")
-            .path(".agents/skills/my-skill")
-            .source(source)
-            .installedAt("2025-06-01T12:00:00Z")
-            .build();
+        SkillsLockfile lockfile = SkillsLockfile.empty().with(PULL_REQUEST).with(REVIEW);
 
-        SkillsLockfile original = SkillsLockfile.builder().build().addOrUpdateEntry(entry);
-        original.save(tempDir);
-        SkillsLockfile loaded = SkillsLockfile.load(tempDir);
+        lockfile.save(projectRoot);
 
-        assertThat(loaded.skills()).hasSize(1);
-        var loadedEntry = loaded.skills().getFirst();
-        assertThat(loadedEntry.name()).isEqualTo("my-skill");
-        assertThat(loadedEntry.source().digest()).isEqualTo("sha256:def456");
-    }
-
-    // --- addOrUpdateEntry ---
-
-    @Test
-    void addOrUpdateEntryAppendsNewEntry() {
-        var entry = testEntry("new-skill", "sha256:aaa");
-
-        SkillsLockfile lockfile = SkillsLockfile.builder().build().addOrUpdateEntry(entry);
-
-        assertThat(lockfile.skills()).hasSize(1);
-        assertThat(lockfile.skills().getFirst().name()).isEqualTo("new-skill");
+        assertThat(SkillsLockfile.load(projectRoot)).isEqualTo(lockfile);
+        assertThat(Files.readString(projectRoot.resolve("skills.lock.json")))
+                .doesNotContain("null", "allPaths", "repositoryRef")
+                .endsWith("\n");
     }
 
     @Test
-    void addOrUpdateEntryReplacesExistingByName() {
-        var entry1 = testEntry("skill", "sha256:old");
-        var entry2 = entry1.mutate()
-            .source(entry1.source().mutate().digest("sha256:new").build())
-            .build();
+    void loadRefusesALockfileOfANewerFormat() throws IOException {
+        Files.writeString(projectRoot.resolve("skills.lock.json"), """
+                { "lockfileVersion": 2, "generatedAt": "2026-01-01T00:00:00Z", "skills": [] }
+                """);
 
-        SkillsLockfile lockfile = SkillsLockfile.builder().build()
-            .addOrUpdateEntry(entry1)
-            .addOrUpdateEntry(entry2);
-
-        assertThat(lockfile.skills()).hasSize(1);
-        assertThat(lockfile.skills().getFirst().source().digest()).isEqualTo("sha256:new");
+        assertThatThrownBy(() -> SkillsLockfile.load(projectRoot))
+                .isInstanceOf(CliException.class)
+                .hasMessageContaining("has format version 2")
+                .hasMessageContaining("Update the Arconia CLI");
     }
 
     @Test
-    void addOrUpdateEntryUpdatesGeneratedAt() throws InterruptedException {
-        var entry = testEntry("skill", "sha256:aaa");
+    void loadFailsClearlyWhenTheFileIsNotValid() throws IOException {
+        Files.writeString(projectRoot.resolve("skills.lock.json"), "{ not json");
 
-        SkillsLockfile original = SkillsLockfile.builder().build();
-        String originalTimestamp = original.generatedAt();
-
-        // Ensure timestamp changes
-        Thread.sleep(10);
-        SkillsLockfile updated = original.addOrUpdateEntry(entry);
-
-        assertThat(updated.generatedAt()).isNotEqualTo(originalTimestamp);
-    }
-
-    // --- removeEntry ---
-
-    @Test
-    void removeEntryRemovesExisting() {
-        var entry = testEntry("to-remove", "sha256:aaa");
-
-        SkillsLockfile lockfile = SkillsLockfile.builder().build()
-            .addOrUpdateEntry(entry)
-            .removeEntry("to-remove");
-
-        assertThat(lockfile.skills()).isEmpty();
+        assertThatThrownBy(() -> SkillsLockfile.load(projectRoot))
+                .isInstanceOf(CliException.class)
+                .hasMessageContaining("skills.lock.json");
     }
 
     @Test
-    void removeEntryLeavesOtherEntries() {
-        var keep = testEntry("keep", "sha256:aaa");
-        var remove = testEntry("remove", "sha256:bbb");
+    void findReturnsTheSkillWithThatName() {
+        SkillsLockfile lockfile = SkillsLockfile.empty().with(PULL_REQUEST).with(REVIEW);
 
-        SkillsLockfile lockfile = SkillsLockfile.builder().build()
-            .addOrUpdateEntry(keep)
-            .addOrUpdateEntry(remove)
-            .removeEntry("remove");
-
-        assertThat(lockfile.skills()).hasSize(1);
-        assertThat(lockfile.skills().getFirst().name()).isEqualTo("keep");
+        assertThat(lockfile.find("review")).isEqualTo(REVIEW);
+        assertThat(lockfile.find("other")).isNull();
     }
 
     @Test
-    void removeEntryIsNoOpWhenNotFound() {
-        var entry = testEntry("existing", "sha256:aaa");
+    void withAddsANewSkillAtTheEndAndReplacesAnExistingOneInPlace() {
+        SkillsLockfile lockfile = SkillsLockfile.empty().with(PULL_REQUEST).with(REVIEW);
+        LockfileEntry newer = entry("pull-request", "1.3.0", null);
 
-        SkillsLockfile lockfile = SkillsLockfile.builder().build()
-            .addOrUpdateEntry(entry)
-            .removeEntry("nonexistent");
-
-        assertThat(lockfile.skills()).hasSize(1);
-    }
-
-    // --- findEntry ---
-
-    @Test
-    void findEntryReturnsMatchingEntry() {
-        var entry = testEntry("target", "sha256:abc");
-
-        SkillsLockfile lockfile = SkillsLockfile.builder().build().addOrUpdateEntry(entry);
-
-        assertThat(lockfile.findEntry("target")).isNotNull();
-        assertThat(lockfile.findEntry("target").source().digest()).isEqualTo("sha256:abc");
+        assertThat(lockfile.with(newer).skills()).containsExactly(newer, REVIEW);
+        assertThat(lockfile.skills()).containsExactly(PULL_REQUEST, REVIEW);
     }
 
     @Test
-    void findEntryReturnsNullWhenNotFound() {
-        SkillsLockfile lockfile = SkillsLockfile.builder().build();
+    void withoutRemovesTheSkillWithThatName() {
+        SkillsLockfile lockfile = SkillsLockfile.empty().with(PULL_REQUEST).with(REVIEW);
 
-        assertThat(lockfile.findEntry("missing")).isNull();
-    }
-
-    // --- additionalPaths ---
-
-    @Test
-    void additionalPathsIsNullByDefault() {
-        var entry = testEntry("skill", "sha256:abc");
-        assertThat(entry.additionalPaths()).isNull();
+        assertThat(lockfile.without("pull-request").skills()).containsExactly(REVIEW);
     }
 
     @Test
-    void builderSupportsAdditionalPaths() {
-        var entry = testEntryWithAdditionalPaths("skill", "sha256:abc",
-            List.of(".claude/skills/skill", ".vibe/skills/skill"));
-
-        assertThat(entry.additionalPaths())
-            .containsExactly(".claude/skills/skill", ".vibe/skills/skill");
+    void allPathsListsTheDirectoryThenTheLinks() {
+        assertThat(PULL_REQUEST.allPaths()).containsExactly(".agents/skills/pull-request");
+        assertThat(REVIEW.allPaths()).containsExactly(".agents/skills/review", ".claude/skills/review");
+        assertThat(entry("empty", "1.0.0", List.of()).additionalPaths()).isNull();
     }
 
     @Test
-    void allPathsReturnsPrimaryOnly() {
-        var entry = testEntry("skill", "sha256:abc");
-        assertThat(entry.allPaths()).containsExactly(".agents/skills/skill");
+    void sourceOfAResolvedReference() {
+        Source source = Source.of(new SkillRef("ghcr.io", "org/skills/pull-request", null, DIGEST));
+
+        assertThat(source).isEqualTo(new Source("ghcr.io", "org/skills/pull-request", "latest", DIGEST, "ghcr.io/org/skills/pull-request@" + DIGEST));
+        assertThat(source.repositoryRef()).isEqualTo("ghcr.io/org/skills/pull-request");
     }
 
     @Test
-    void allPathsReturnsPrimaryAndAdditional() {
-        var entry = testEntryWithAdditionalPaths("skill", "sha256:abc",
-            List.of(".claude/skills/skill", ".vibe/skills/skill"));
-
-        assertThat(entry.allPaths()).containsExactly(
-            ".agents/skills/skill",
-            ".claude/skills/skill",
-            ".vibe/skills/skill"
-        );
+    void sourceRequiresAValidDigest() {
+        assertThatThrownBy(() -> new Source("ghcr.io", "org/skill", "1.0.0", "abc", "ref"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Invalid digest format");
+        assertThatThrownBy(() -> new Source("ghcr.io", "org/skill", "", DIGEST, "ref")).hasMessageContaining("tag cannot be null or empty");
     }
 
     @Test
-    void loadParsesAdditionalPaths() throws IOException {
-        Files.writeString(tempDir.resolve(SkillsLockfile.FILENAME), """
-            {
-              "lockfileVersion": 1,
-              "generatedAt": "2025-06-01T14:32:00Z",
-              "skills": [
-                {
-                  "name": "pull-request",
-                  "path": ".agents/skills/pull-request",
-                  "additionalPaths": [".claude/skills/pull-request", ".vibe/skills/pull-request"],
-                  "source": {
-                    "registry": "ghcr.io",
-                    "repository": "org/skills/pull-request",
-                    "tag": "1.2.0",
-                    "digest": "sha256:abc123",
-                    "ref": "ghcr.io/org/skills/pull-request:1.2.0@sha256:abc123"
-                  },
-                  "installedAt": "2025-06-01T14:32:00Z"
-                }
-              ]
-            }
-            """);
-
-        SkillsLockfile lockfile = SkillsLockfile.load(tempDir);
-        var entry = lockfile.skills().getFirst();
-
-        assertThat(entry.additionalPaths())
-            .containsExactly(".claude/skills/pull-request", ".vibe/skills/pull-request");
+    void entryRequiresNamePathSourceAndTime() {
+        Source source = PULL_REQUEST.source();
+        assertThatThrownBy(() -> new LockfileEntry("", "path", null, source, "now")).hasMessageContaining("name cannot be null or empty");
+        assertThatThrownBy(() -> new LockfileEntry("name", " ", null, source, "now")).hasMessageContaining("path cannot be null or empty");
+        assertThatThrownBy(() -> new LockfileEntry("name", "path", null, null, "now")).hasMessageContaining("source cannot be null");
+        assertThatThrownBy(() -> new LockfileEntry("name", "path", null, source, null)).hasMessageContaining("installedAt cannot be null or empty");
     }
 
-    @Test
-    void saveAndLoadRoundTripWithAdditionalPaths() throws IOException {
-        var entry = testEntryWithAdditionalPaths("skill", "sha256:abc",
-            List.of(".claude/skills/skill"));
-
-        SkillsLockfile original = SkillsLockfile.builder().build().addOrUpdateEntry(entry);
-        original.save(tempDir);
-        SkillsLockfile loaded = SkillsLockfile.load(tempDir);
-
-        assertThat(loaded.skills().getFirst().additionalPaths())
-            .containsExactly(".claude/skills/skill");
-    }
-
-    @Test
-    void mutatePreservesAdditionalPaths() {
-        var entry = testEntryWithAdditionalPaths("skill", "sha256:abc",
-            List.of(".claude/skills/skill"));
-
-        var mutated = entry.mutate()
-            .source(entry.source().mutate().digest("sha256:new").build())
-            .build();
-
-        assertThat(mutated.additionalPaths()).containsExactly(".claude/skills/skill");
-        assertThat(mutated.source().digest()).isEqualTo("sha256:new");
-    }
-
-    // --- helpers ---
-
-    private static LockfileEntry testEntry(String name, String digest) {
-        var source = Source.builder()
-            .registry("ghcr.io")
-            .repository("org/" + name)
-            .tag("1.0.0")
-            .digest(digest)
-            .ref("ghcr.io/org/" + name + ":1.0.0@" + digest)
-            .build();
-        return LockfileEntry.builder()
-            .name(name)
-            .path(".agents/skills/" + name)
-            .source(source)
-            .installedAt("2025-01-01T00:00:00Z")
-            .build();
-    }
-
-    private static LockfileEntry testEntryWithAdditionalPaths(String name, String digest,
-                                                               List<String> additionalPaths) {
-        var source = Source.builder()
-            .registry("ghcr.io")
-            .repository("org/" + name)
-            .tag("1.0.0")
-            .digest(digest)
-            .ref("ghcr.io/org/" + name + ":1.0.0@" + digest)
-            .build();
-        return LockfileEntry.builder()
-            .name(name)
-            .path(".agents/skills/" + name)
-            .additionalPaths(additionalPaths)
-            .source(source)
-            .installedAt("2025-01-01T00:00:00Z")
-            .build();
+    private static LockfileEntry entry(String name, String tag, List<String> additionalPaths) {
+        return new LockfileEntry(name, ".agents/skills/" + name, additionalPaths,
+                new Source("ghcr.io", "org/skills/" + name, tag, DIGEST, "ghcr.io/org/skills/%s:%s@%s".formatted(name, tag, DIGEST)),
+                "2026-01-01T10:00:00Z");
     }
 
 }

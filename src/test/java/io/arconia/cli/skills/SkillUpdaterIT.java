@@ -45,8 +45,8 @@ class SkillUpdaterIT extends OciIntegrationTests {
                 .withSkipTlsVerify(true)
                 .build();
         publisher = new SkillPublisher(registry, new TestConsole());
-        installer = new SkillInstaller(registry);
-        updater = new SkillUpdater(registry, installer);
+        installer = new SkillInstaller(registry, new TestConsole());
+        updater = new SkillUpdater(registry);
     }
 
     @Test
@@ -119,8 +119,8 @@ class SkillUpdaterIT extends OciIntegrationTests {
     }
 
     private SkillsLockfile.LockfileEntry install(String namespace, String tag) throws IOException {
-        installer.install(SkillRef.parse(ref(namespace, tag)), projectRoot, List.of());
-        return SkillsLockfile.load(projectRoot).findEntry("pull-request");
+        installer.install(SkillsProject.load(projectRoot), SkillRef.parse(ref(namespace, tag)), List.of());
+        return SkillsLockfile.load(projectRoot).find("pull-request");
     }
 
     private String ref(String namespace, String tag) {

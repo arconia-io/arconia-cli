@@ -76,28 +76,6 @@ public record SkillConfig(
      *
      * @return a new builder
      */
-    public static Builder builder() {
-        return new Builder();
-    }
-
-    /**
-     * Returns a builder pre-populated with the values from this config,
-     * allowing selective modification.
-     *
-     * @return a pre-populated builder
-     */
-    public Builder mutate() {
-        return new Builder()
-            .schemaVersion(schemaVersion)
-            .name(name)
-            .version(version)
-            .description(description)
-            .license(license)
-            .compatibility(compatibility)
-            .allowedTools(allowedTools)
-            .metadata(metadata);
-    }
-
     /**
      * Creates a {@link SkillConfig} from parsed SKILL.md frontmatter and an explicit version.
      *
@@ -117,15 +95,8 @@ public record SkillConfig(
             allowedToolsList = Arrays.asList(frontmatter.allowedTools().strip().split("\\s+"));
         }
 
-        return builder()
-            .name(frontmatter.name())
-            .version(version)
-            .description(frontmatter.description())
-            .license(frontmatter.license())
-            .compatibility(frontmatter.compatibility())
-            .allowedTools(allowedToolsList)
-            .metadata(frontmatter.metadata())
-            .build();
+        return new SkillConfig(CURRENT_SCHEMA_VERSION, frontmatter.name(), version, frontmatter.description(),
+                frontmatter.license(), frontmatter.compatibility(), allowedToolsList, frontmatter.metadata());
     }
 
     /**
@@ -145,69 +116,6 @@ public record SkillConfig(
                 "Invalid skill name '%s'. Names must consist of lowercase letters, digits, and hyphens, start and end with a letter or digit, and be 2–64 characters long."
                     .formatted(name));
         }
-    }
-
-    /**
-     * Builder for {@link SkillConfig}.
-     */
-    public static class Builder {
-
-        private String schemaVersion = CURRENT_SCHEMA_VERSION;
-        private String name;
-        private @Nullable String version;
-        private @Nullable String description;
-        private @Nullable String license;
-        private @Nullable String compatibility;
-        private @Nullable List<String> allowedTools;
-        private @Nullable Map<String, Object> metadata;
-
-        private Builder() {}
-
-        public Builder schemaVersion(String schemaVersion) {
-            this.schemaVersion = schemaVersion;
-            return this;
-        }
-
-        public Builder name(String name) {
-            this.name = name;
-            return this;
-        }
-
-        public Builder version(@Nullable String version) {
-            this.version = version;
-            return this;
-        }
-
-        public Builder description(@Nullable String description) {
-            this.description = description;
-            return this;
-        }
-
-        public Builder license(@Nullable String license) {
-            this.license = license;
-            return this;
-        }
-
-        public Builder compatibility(@Nullable String compatibility) {
-            this.compatibility = compatibility;
-            return this;
-        }
-
-        public Builder allowedTools(@Nullable List<String> allowedTools) {
-            this.allowedTools = allowedTools;
-            return this;
-        }
-
-        public Builder metadata(@Nullable Map<String, Object> metadata) {
-            this.metadata = metadata;
-            return this;
-        }
-
-        public SkillConfig build() {
-            return new SkillConfig(schemaVersion, name, version, description,
-                license, compatibility, allowedTools, metadata);
-        }
-
     }
 
 }

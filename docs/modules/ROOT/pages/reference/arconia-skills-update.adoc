@@ -8,7 +8,7 @@ arconia skills update -- Update agent skills in the project.
 
 [source]
 ----
-arconia skills update [-h] [--name=<name> | --all] [--path=<path>] [--registry-insecure] [--registry-skip-tls-verify] [--verbose] [--debug]
+arconia skills update [-h] [--name=<name>] [--path=<path>] [--registry-insecure] [--registry-skip-tls-verify] [--verbose] [--debug]
 ----
 
 == OPTIONS
@@ -18,9 +18,6 @@ Display this help and exit
 
 *--name*=<name>::
 The name of the agent skill to update. Repeat the option or separate values with commas. If not set, all skills are updated
-
-*--all*::
-Update all agent skills in the project
 
 *--path*=<path>::
 The project root directory. Defaults to the current working directory

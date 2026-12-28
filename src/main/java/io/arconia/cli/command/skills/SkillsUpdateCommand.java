@@ -1,7 +1,7 @@
 package io.arconia.cli.command.skills;
 
 import java.io.IOException;
-import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import land.oras.Registry;
@@ -16,6 +16,8 @@ import org.springframework.util.CollectionUtils;
 
 import io.arconia.cli.artifact.ArtifactRegistry;
 import io.arconia.cli.command.BaseCommand;
+import io.arconia.cli.skills.SkillsProject;
+import io.arconia.cli.skills.SkillRef;
 import io.arconia.cli.command.options.RegistryOptions;
 import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
@@ -38,13 +40,10 @@ import io.arconia.cli.utils.IoUtils;
 )
 public class SkillsUpdateCommand extends BaseCommand {
 
-    @OptionList(name = "name", exclusiveWith = "all",
+    @OptionList(name = "name",
                 description = "The name of the agent skill to update. Repeat the option or separate values with commas. If not set, all skills are updated")
     @Nullable
     public List<String> skillNames;
-
-    @Option(name = "all", hasValue = false, exclusiveWith = "name", description = "Update all agent skills in the project")
-    public boolean updateAll;
 
     @Option(name = "path", completeFallback = CompletionFallback.DIRECTORIES,
             description = "The project root directory. Defaults to the current working directory")
@@ -55,71 +54,52 @@ public class SkillsUpdateCommand extends BaseCommand {
     public RegistryOptions registryOptions;
 
     @Override
-    protected void run(CliConsole console, CommandInvocation invocation) {
-        Path projectRoot = IoUtils.getProjectPath(path);
-
-        console.info("Checking for skill updates...");
-
-        SkillsLockfile lockfile;
-        SkillsManifest manifest;
-        try {
-            lockfile = SkillsLockfile.load(projectRoot);
-            manifest = SkillsManifest.load(projectRoot);
-        }
-        catch (IOException ex) {
-            throw new CliException("Failed to update skills: %s".formatted(ex.getMessage()), ex);
-        }
-
-        if (lockfile.skills().isEmpty()) {
+    protected void run(CliConsole console, CommandInvocation invocation) throws Exception {
+        SkillsProject project = SkillsProject.load(IoUtils.getProjectPath(path));
+        List<SkillsLockfile.LockfileEntry> toUpdate = project.lockfile().skills();
+        if (toUpdate.isEmpty()) {
             console.info("No skills installed. Nothing to update.");
             return;
         }
-
-        List<SkillsLockfile.LockfileEntry> toUpdate = lockfile.skills();
-        if (!updateAll && !CollectionUtils.isEmpty(skillNames)) {
-            toUpdate = lockfile.skills().stream().filter(entry -> skillNames.contains(entry.name())).toList();
-            if (toUpdate.isEmpty()) {
-                throw new CliException("None of the specified skills are installed.");
+        if (!CollectionUtils.isEmpty(skillNames)) {
+            List<String> unknown = skillNames.stream().filter(name -> project.lockfile().find(name) == null).toList();
+            if (!unknown.isEmpty()) {
+                throw new CliException("Not installed: %s. Run 'arconia skills list' to see the installed skills.".formatted(String.join(", ", unknown)));
             }
+            toUpdate = toUpdate.stream().filter(entry -> skillNames.contains(entry.name())).toList();
         }
 
         Registry registry = ArtifactRegistry.create(registryOptions);
-        var updater = new SkillUpdater(registry, new SkillInstaller(registry));
+        var updater = new SkillUpdater(registry);
+        var installer = new SkillInstaller(registry, console);
 
-        int updatedCount = 0;
-        int failedCount = 0;
+        int updated = 0;
+        List<String> failed = new ArrayList<>();
         for (SkillsLockfile.LockfileEntry entry : toUpdate) {
             try {
-                console.verbose("Available tags for %s: %s".formatted(entry.name(), updater.listTags(entry)));
-
-                // The manifest is the source of truth for the additional base paths.
-                SkillsManifest.SkillEntry manifestEntry = manifest.findSkill(entry.name());
-                List<String> additionalBasePaths = manifestEntry != null && manifestEntry.additionalBasePaths() != null
-                        ? manifestEntry.additionalBasePaths()
-                        : List.of();
-
                 switch (updater.checkForUpdate(entry)) {
                     case UpdateCheckResult.UpToDate upToDate ->
-                        console.info("  %s (%s) is up to date.".formatted(upToDate.name(), upToDate.tag()));
-                    case UpdateCheckResult.UpdateAvailable updateAvailable -> {
-                        console.info("  Updating %s from %s to %s...".formatted(
-                                updateAvailable.name(), updateAvailable.currentTag(), updateAvailable.newestTag()));
-                        SkillInstaller.InstallResult result = updater.applyUpdate(updateAvailable.newestRef(), projectRoot, additionalBasePaths);
-                        updatedCount++;
-                        console.info("  Updated %s to %s.".formatted(updateAvailable.name(), updateAvailable.newestTag()));
-                        console.verbose("Digest: %s".formatted(result.ref().digest()));
+                        console.info("Skill '%s' (%s) is up to date.".formatted(upToDate.name(), upToDate.tag()));
+                    case UpdateCheckResult.UpdateAvailable update -> {
+                        SkillsManifest.SkillEntry declared = project.manifest().find(entry.name());
+                        installer.install(project, SkillRef.parse(update.newestRef()),
+                                declared != null && declared.additionalBasePaths() != null ? declared.additionalBasePaths() : List.of());
+                        console.info(update.newestTag().equals(update.currentTag())
+                                ? "Skill '%s' (%s) refreshed.".formatted(update.name(), update.currentTag())
+                                : "Skill '%s' updated from %s to %s.".formatted(update.name(), update.currentTag(), update.newestTag()));
+                        updated++;
                     }
                 }
             }
-            catch (Exception ex) {
-                failedCount++;
-                console.error("Failed to update %s: %s".formatted(entry.name(), ex.getMessage()));
+            catch (IOException | RuntimeException ex) {
+                console.warn("Cannot update skill '%s': %s".formatted(entry.name(), ex.getMessage()));
+                failed.add(entry.name());
             }
         }
 
-        console.info(updatedCount == 0 ? "No skills were updated." : "Updated %d skill(s).".formatted(updatedCount));
-        if (failedCount > 0) {
-            throw new CliException("%d skill(s) could not be updated.".formatted(failedCount));
+        console.info(updated == 0 ? "No skills were updated." : "Updated %d skill(s).".formatted(updated));
+        if (!failed.isEmpty()) {
+            throw new CliException("Could not update %d of %d skills: %s".formatted(failed.size(), toUpdate.size(), String.join(", ", failed)));
         }
     }
 

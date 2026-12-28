@@ -1,8 +1,5 @@
 package io.arconia.cli.command.skills;
 
-import java.io.IOException;
-import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.aesh.command.CommandDefinition;
@@ -13,7 +10,6 @@ import org.jspecify.annotations.Nullable;
 
 import io.arconia.cli.command.BaseCommand;
 import io.arconia.cli.core.CliConsole;
-import io.arconia.cli.core.CliException;
 import io.arconia.cli.skills.SkillsLockfile;
 import io.arconia.cli.utils.IoUtils;
 
@@ -37,17 +33,8 @@ public class SkillsListCommand extends BaseCommand {
     public String path;
 
     @Override
-    protected void run(CliConsole console, CommandInvocation invocation) {
-        Path projectRoot = IoUtils.getProjectPath(path);
-
-        SkillsLockfile lockfile;
-        try {
-            lockfile = SkillsLockfile.load(projectRoot);
-        }
-        catch (IOException ex) {
-            throw new CliException("Failed to read %s: %s".formatted(SkillsLockfile.FILENAME, ex.getMessage()), ex);
-        }
-
+    protected void run(CliConsole console, CommandInvocation invocation) throws Exception {
+        SkillsLockfile lockfile = SkillsLockfile.load(IoUtils.getProjectPath(path));
         if (lockfile.skills().isEmpty()) {
             console.info("No skills installed. Use 'arconia skills add' or 'arconia skills install' to get started.");
             return;
@@ -55,24 +42,9 @@ public class SkillsListCommand extends BaseCommand {
 
         console.info("Installed skills (%d):".formatted(lockfile.skills().size()));
         console.newLine();
-        console.table(TABLE_HEADERS, toRows(lockfile));
-    }
-
-    private static List<List<String>> toRows(SkillsLockfile lockfile) {
-        List<List<String>> rows = new ArrayList<>();
-        for (SkillsLockfile.LockfileEntry entry : lockfile.skills()) {
-            List<String> paths = new ArrayList<>();
-            paths.add(entry.path());
-            if (entry.additionalPaths() != null) {
-                paths.addAll(entry.additionalPaths());
-            }
-            rows.add(List.of(
-                    entry.name(),
-                    entry.source().tag(),
-                    entry.source().registry() + "/" + entry.source().repository(),
-                    String.join(", ", paths)));
-        }
-        return rows;
+        console.table(TABLE_HEADERS, lockfile.skills().stream()
+                .map(entry -> List.of(entry.name(), entry.source().tag(), entry.source().repositoryRef(), String.join(", ", entry.allPaths())))
+                .toList());
     }
 
 }

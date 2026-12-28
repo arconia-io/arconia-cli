@@ -13,59 +13,21 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 class SkillConfigTests {
 
     @Test
-    void builderCreatesConfigWithCurrentSchemaVersion() {
-        SkillConfig config = SkillConfig.builder()
-            .name("my-skill")
-            .version("1.0.0")
-            .description("A test skill")
-            .build();
-
-        assertThat(config.schemaVersion()).isEqualTo(SkillConfig.CURRENT_SCHEMA_VERSION);
-        assertThat(config.name()).isEqualTo("my-skill");
-        assertThat(config.version()).isEqualTo("1.0.0");
-        assertThat(config.description()).isEqualTo("A test skill");
-        assertThat(config.license()).isNull();
-        assertThat(config.compatibility()).isNull();
-        assertThat(config.allowedTools()).isNull();
-        assertThat(config.metadata()).isNull();
-    }
-
-    @Test
-    void builderWithNullVersionAndDescription() {
-        SkillConfig config = SkillConfig.builder()
-            .name("my-skill")
-            .build();
-
-        assertThat(config.name()).isEqualTo("my-skill");
-        assertThat(config.version()).isNull();
-        assertThat(config.description()).isNull();
-    }
-
-    @Test
-    void builderThrowsWhenNameIsMissing() {
+    void nameIsRequired() {
         assertThatIllegalArgumentException()
-            .isThrownBy(() -> SkillConfig.builder().build())
+            .isThrownBy(() -> new SkillConfig(SkillConfig.CURRENT_SCHEMA_VERSION, " ", null, null, null, null, null, null))
             .withMessageContaining("name");
     }
 
     @Test
-    void mutateReturnsPrePopulatedBuilder() {
-        SkillConfig original = SkillConfig.builder()
-            .name("my-skill")
-            .version("1.0.0")
-            .description("Original")
-            .license("MIT")
-            .build();
+    void validateNameAcceptsLowercaseLettersDigitsAndHyphens() {
+        SkillConfig.validateName("pull-request-2");
 
-        SkillConfig modified = original.mutate()
-            .version("2.0.0")
-            .description("Modified")
-            .build();
-
-        assertThat(modified.name()).isEqualTo("my-skill");
-        assertThat(modified.version()).isEqualTo("2.0.0");
-        assertThat(modified.description()).isEqualTo("Modified");
-        assertThat(modified.license()).isEqualTo("MIT");
+        for (String name : new String[] { "Pull-Request", "-pr", "pr-", "p", "pull_request", "a".repeat(65) }) {
+            assertThatIllegalArgumentException().as(name)
+                .isThrownBy(() -> SkillConfig.validateName(name))
+                .withMessageContaining("Invalid skill name");
+        }
     }
 
     @Test

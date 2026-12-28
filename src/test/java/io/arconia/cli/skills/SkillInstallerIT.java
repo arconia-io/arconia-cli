@@ -51,22 +51,23 @@ class SkillInstallerIT extends OciIntegrationTests {
                 .withInsecure(true)
                 .withSkipTlsVerify(true)
                 .build();
-        installer = new SkillInstaller(registry);
+        installer = new SkillInstaller(registry, new TestConsole());
     }
 
     @Test
     void installsSkillAndRecordsIt() throws IOException {
         String ref = publishSkill("install-basic", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request"), "scripts/run.sh", "echo run"));
 
-        SkillInstaller.InstallResult result = installer.install(SkillRef.parse(ref), projectRoot, List.of());
+        SkillsLockfile.LockfileEntry result = installer.install(project(), SkillRef.parse(ref), List.of());
 
         Path installed = projectRoot.resolve(".agents/skills/pull-request");
-        assertThat(result.skillName()).isEqualTo("pull-request");
-        assertThat(result.installPath()).isEqualTo(installed);
+        assertThat(result.name()).isEqualTo("pull-request");
+        assertThat(result.path()).isEqualTo(".agents/skills/pull-request");
+        assertThat(result.source().digest()).startsWith("sha256:");
         assertThat(installed.resolve("SKILL.md")).exists();
         assertThat(installed.resolve("scripts/run.sh")).hasContent("echo run");
-        assertThat(SkillsLockfile.load(projectRoot).findEntry("pull-request")).isNotNull();
-        assertThat(SkillsManifest.load(projectRoot).findSkill("pull-request")).isNotNull();
+        assertThat(SkillsLockfile.load(projectRoot).find("pull-request")).isNotNull();
+        assertThat(SkillsManifest.load(projectRoot).find("pull-request")).isNotNull();
         assertThat(leftovers()).isEmpty();
     }
 
@@ -74,14 +75,14 @@ class SkillInstallerIT extends OciIntegrationTests {
     void whenNewVersionInstalledThenFilesOfPreviousVersionAreGone() throws IOException {
         String first = publishSkill("install-replace", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request"), "old.md", "old"));
         String second = publishSkill("install-replace", "pull-request", "1.1.0", Map.of("SKILL.md", skillFile("pull-request"), "new.md", "new"));
-        installer.install(SkillRef.parse(first), projectRoot, List.of());
+        installer.install(project(), SkillRef.parse(first), List.of());
 
-        installer.install(SkillRef.parse(second), projectRoot, List.of());
+        installer.install(project(), SkillRef.parse(second), List.of());
 
         Path installed = projectRoot.resolve(".agents/skills/pull-request");
         assertThat(installed.resolve("new.md")).exists();
         assertThat(installed.resolve("old.md")).doesNotExist();
-        assertThat(SkillsLockfile.load(projectRoot).findEntry("pull-request").source().tag()).isEqualTo("1.1.0");
+        assertThat(SkillsLockfile.load(projectRoot).find("pull-request").source().tag()).isEqualTo("1.1.0");
         assertThat(leftovers()).isEmpty();
     }
 
@@ -91,7 +92,7 @@ class SkillInstallerIT extends OciIntegrationTests {
         Files.writeString(other.resolve("SKILL.md"), "# mine");
         String ref = publishSkill("install-others", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request")));
 
-        installer.install(SkillRef.parse(ref), projectRoot, List.of());
+        installer.install(project(), SkillRef.parse(ref), List.of());
 
         assertThat(other.resolve("SKILL.md")).hasContent("# mine");
         assertThat(projectRoot.resolve(".agents/skills")).isDirectoryContaining(path -> path.getFileName().toString().equals("pull-request"));
@@ -112,7 +113,7 @@ class SkillInstallerIT extends OciIntegrationTests {
                 .contentType(SkillMediaTypes.SKILL_CONTENT_LAYER)
                 .build());
 
-        assertThatThrownBy(() -> installer.install(SkillRef.parse(ref), projectRoot, List.of()))
+        assertThatThrownBy(() -> installer.install(project(), SkillRef.parse(ref), List.of()))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("contains the skill 'pull-request'")
                 .hasMessageContaining("does not match the name 'my-skill'");
@@ -133,7 +134,7 @@ class SkillInstallerIT extends OciIntegrationTests {
                 .contentType(ProjectMediaTypes.PROJECT_ARTIFACT_CONTENT_LAYER)
                 .build());
 
-        assertThatThrownBy(() -> installer.install(SkillRef.parse(ref), projectRoot, List.of()))
+        assertThatThrownBy(() -> installer.install(project(), SkillRef.parse(ref), List.of()))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("is not an agent skill");
 
@@ -146,7 +147,7 @@ class SkillInstallerIT extends OciIntegrationTests {
         Files.writeString(userContent.resolve("notes.md"), "my own notes");
         String ref = publishSkill("install-vendor-conflict", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request")));
 
-        assertThatThrownBy(() -> installer.install(SkillRef.parse(ref), projectRoot, List.of(".claude/skills")))
+        assertThatThrownBy(() -> installer.install(project(), SkillRef.parse(ref), List.of(".claude/skills")))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("was not created by the Arconia CLI");
 
@@ -157,9 +158,9 @@ class SkillInstallerIT extends OciIntegrationTests {
     @Test
     void whenInstalledAgainThenVendorSymlinkIsReplaced() throws IOException {
         String ref = publishSkill("install-vendor-link", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request")));
-        installer.install(SkillRef.parse(ref), projectRoot, List.of(".claude/skills"));
+        installer.install(project(), SkillRef.parse(ref), List.of(".claude/skills"));
 
-        installer.install(SkillRef.parse(ref), projectRoot, List.of(".claude/skills"));
+        installer.install(project(), SkillRef.parse(ref), List.of(".claude/skills"));
 
         Path link = projectRoot.resolve(".claude/skills/pull-request");
         assertThat(Files.isSymbolicLink(link)).isTrue();
@@ -172,7 +173,7 @@ class SkillInstallerIT extends OciIntegrationTests {
         Files.writeString(existing.resolve("notes.md"), "not a skill");
         String ref = publishSkill("install-existing", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request")));
 
-        assertThatThrownBy(() -> installer.install(SkillRef.parse(ref), projectRoot, List.of()))
+        assertThatThrownBy(() -> installer.install(project(), SkillRef.parse(ref), List.of()))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("is not a skill directory");
 
@@ -236,57 +237,103 @@ class SkillInstallerIT extends OciIntegrationTests {
                 ]}
                 """.formatted(ref.substring(0, ref.lastIndexOf(':')));
         Files.writeString(projectRoot.resolve("skills.json"), handWritten);
-        SkillsManifest.SkillEntry entry = SkillsManifest.load(projectRoot).findSkill("pull-request");
+        SkillsManifest.SkillEntry entry = SkillsManifest.load(projectRoot).find("pull-request");
 
-        installer.installDeclared(entry, projectRoot);
-        installer.installDeclared(entry, projectRoot);
+        installer.installDeclared(project(), entry);
+        installer.installDeclared(project(), entry);
 
         assertThat(projectRoot.resolve("skills.json")).hasContent(handWritten);
         assertThat(projectRoot.resolve(".agents/skills/pull-request/SKILL.md")).exists();
-        assertThat(SkillsLockfile.load(projectRoot).findEntry("pull-request").source().tag()).isEqualTo("1.0.0");
+        assertThat(SkillsLockfile.load(projectRoot).find("pull-request").source().tag()).isEqualTo("1.0.0");
     }
 
     @Test
     void whenLockedThenInstallFromManifestRestoresTheLockedContent() throws IOException {
         String ref = publishSkill("declared-locked", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request"), "content.md", "original"));
-        installer.install(SkillRef.parse(ref), projectRoot, List.of());
-        SkillsManifest.SkillEntry entry = SkillsManifest.load(projectRoot).findSkill("pull-request");
-        String lockedDigest = SkillsLockfile.load(projectRoot).findEntry("pull-request").source().digest();
+        installer.install(project(), SkillRef.parse(ref), List.of());
+        SkillsManifest.SkillEntry entry = SkillsManifest.load(projectRoot).find("pull-request");
+        String lockedDigest = SkillsLockfile.load(projectRoot).find("pull-request").source().digest();
 
         // The same version is published again with different content, and the skill directory is lost
         publishSkill("declared-locked", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request"), "content.md", "changed"));
         org.springframework.util.FileSystemUtils.deleteRecursively(projectRoot.resolve(".agents"));
 
-        installer.installDeclared(entry, projectRoot);
+        installer.installDeclared(project(), entry);
 
         assertThat(projectRoot.resolve(".agents/skills/pull-request/content.md")).hasContent("original");
-        assertThat(SkillsLockfile.load(projectRoot).findEntry("pull-request").source().digest()).isEqualTo(lockedDigest);
+        assertThat(SkillsLockfile.load(projectRoot).find("pull-request").source().digest()).isEqualTo(lockedDigest);
     }
 
     @Test
     void whenDeclaredVersionDiffersFromLockThenItIsResolvedAndLocked() throws IOException {
         String first = publishSkill("declared-changed", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request"), "content.md", "one"));
         publishSkill("declared-changed", "pull-request", "1.1.0", Map.of("SKILL.md", skillFile("pull-request"), "content.md", "two"));
-        installer.install(SkillRef.parse(first), projectRoot, List.of());
-        SkillsManifest.SkillEntry declared = SkillsManifest.load(projectRoot).findSkill("pull-request").mutate().version("1.1.0").build();
+        installer.install(project(), SkillRef.parse(first), List.of());
+        SkillsManifest.SkillEntry declared = new SkillsManifest.SkillEntry("pull-request", SkillsManifest.load(projectRoot).find("pull-request").source(), "1.1.0", null);
 
-        installer.installDeclared(declared, projectRoot);
+        installer.installDeclared(project(), declared);
 
         assertThat(projectRoot.resolve(".agents/skills/pull-request/content.md")).hasContent("two");
-        assertThat(SkillsLockfile.load(projectRoot).findEntry("pull-request").source().tag()).isEqualTo("1.1.0");
+        assertThat(SkillsLockfile.load(projectRoot).find("pull-request").source().tag()).isEqualTo("1.1.0");
     }
 
     @Test
     void whenAddedAgainUnchangedThenManifestIsNotRewritten() throws IOException {
         String ref = publishSkill("add-unchanged", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request")));
-        installer.install(SkillRef.parse(ref), projectRoot, List.of());
+        installer.install(project(), SkillRef.parse(ref), List.of());
         Path manifest = projectRoot.resolve("skills.json");
         String reformatted = Files.readString(manifest).replace("  ", "\t");
         Files.writeString(manifest, reformatted);
 
-        installer.install(SkillRef.parse(ref), projectRoot, List.of());
+        installer.install(project(), SkillRef.parse(ref), List.of());
 
         assertThat(manifest).hasContent(reformatted);
+    }
+
+    @Test
+    void whenInstalledAgainUnchangedThenLockfileIsNotRewritten() throws IOException {
+        String ref = publishSkill("lock-unchanged", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request")));
+        installer.install(project(), SkillRef.parse(ref), List.of(".claude/skills"));
+        String lockfile = Files.readString(projectRoot.resolve("skills.lock.json"));
+
+        installer.install(project(), SkillRef.parse(ref), List.of(".claude/skills"));
+        installer.installDeclared(project(), SkillsManifest.load(projectRoot).find("pull-request"));
+
+        assertThat(projectRoot.resolve("skills.lock.json")).hasContent(lockfile);
+        assertThat(lockfile).contains("\".claude/skills/pull-request\"").doesNotContain("null");
+        assertThat(Files.readString(projectRoot.resolve("skills.json"))).doesNotContain("null");
+    }
+
+    @Test
+    void whenSkillOfThatNameIsInstalledFromAnotherSourceThenItIsRefused() throws IOException {
+        String first = publishSkill("source-one", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request"), "content.md", "one"));
+        String second = publishSkill("source-two", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request"), "content.md", "two"));
+        installer.install(project(), SkillRef.parse(first), List.of());
+
+        assertThatThrownBy(() -> installer.install(project(), SkillRef.parse(second), List.of()))
+                .isInstanceOf(io.arconia.cli.core.CliException.class)
+                .hasMessageContaining("A skill named 'pull-request' is already installed from")
+                .hasMessageContaining("source-one/pull-request");
+
+        assertThat(projectRoot.resolve(".agents/skills/pull-request/content.md")).hasContent("one");
+    }
+
+    @Test
+    void uninstallDeletesFilesAndRecords() throws IOException {
+        String ref = publishSkill("uninstall", "pull-request", "1.0.0", Map.of("SKILL.md", skillFile("pull-request")));
+        SkillsLockfile.LockfileEntry installed = installer.install(project(), SkillRef.parse(ref), List.of(".claude/skills"));
+
+        List<String> leftInPlace = SkillInstaller.uninstall(project(), installed, new TestConsole());
+
+        assertThat(leftInPlace).isEmpty();
+        assertThat(projectRoot.resolve(".agents/skills/pull-request")).doesNotExist();
+        assertThat(projectRoot.resolve(".claude/skills/pull-request")).doesNotExist();
+        assertThat(SkillsLockfile.load(projectRoot).skills()).isEmpty();
+        assertThat(SkillsManifest.load(projectRoot).skills()).isEmpty();
+    }
+
+    private SkillsProject project() throws IOException {
+        return SkillsProject.load(projectRoot);
     }
 
 }

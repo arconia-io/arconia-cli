@@ -8,7 +8,11 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.arconia.cli.core.CliException;
+import io.arconia.cli.skills.SkillsManifest.SkillEntry;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Unit tests for {@link SkillsManifest}.
@@ -16,300 +20,94 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SkillsManifestTests {
 
     @TempDir
-    Path tempDir;
+    Path projectRoot;
 
-    // --- builder ---
-
-    @Test
-    void builderCreatesManifestWithNoSkills() {
-        SkillsManifest manifest = SkillsManifest.builder().build();
-        assertThat(manifest.skills()).isEmpty();
-    }
+    private static final SkillEntry PULL_REQUEST = new SkillEntry("pull-request", "ghcr.io/org/skills/pull-request", "1.2.0", null);
+    private static final SkillEntry REVIEW = new SkillEntry("review", "ghcr.io/org/skills/review", "2.0.0", List.of(".claude/skills"));
 
     @Test
-    void mutatePrePopulatesBuilderFromExistingManifest() {
-        var entry = SkillsManifest.SkillEntry.builder()
-            .name("skill")
-            .source("ghcr.io/org/skill")
-            .version("1.0.0")
-            .build();
-
-        SkillsManifest original = SkillsManifest.builder().build().addSkill(entry);
-        SkillsManifest copy = original.mutate().build();
-
-        assertThat(copy.skills()).hasSize(1);
-        assertThat(copy.skills().getFirst().name()).isEqualTo("skill");
-    }
-
-    // --- load ---
-
-    @Test
-    void loadReturnsEmptyWhenFileDoesNotExist() throws IOException {
-        SkillsManifest manifest = SkillsManifest.load(tempDir);
-        assertThat(manifest.skills()).isEmpty();
-    }
-
-    @Test
-    void loadParsesExistingFile() throws IOException {
-        Files.writeString(tempDir.resolve(SkillsManifest.FILENAME), """
-            {
-              "skills": [
-                {
-                  "name": "pull-request",
-                  "source": "ghcr.io/org/skills/pull-request",
-                  "version": "1.2.0"
-                }
-              ]
-            }
-            """);
-
-        SkillsManifest manifest = SkillsManifest.load(tempDir);
-
-        assertThat(manifest.skills()).hasSize(1);
-        assertThat(manifest.skills().getFirst().name()).isEqualTo("pull-request");
-        assertThat(manifest.skills().getFirst().source()).isEqualTo("ghcr.io/org/skills/pull-request");
-        assertThat(manifest.skills().getFirst().version()).isEqualTo("1.2.0");
-    }
-
-    // --- save ---
-
-    @Test
-    void saveWritesFileToProjectRoot() throws IOException {
-        var entry = SkillsManifest.SkillEntry.builder()
-            .name("test-skill")
-            .source("ghcr.io/org/test-skill")
-            .version("1.0.0")
-            .build();
-
-        SkillsManifest manifest = SkillsManifest.builder().build().addSkill(entry);
-        manifest.save(tempDir);
-
-        Path manifestFile = tempDir.resolve(SkillsManifest.FILENAME);
-        assertThat(manifestFile).exists();
-        String content = Files.readString(manifestFile);
-        assertThat(content).contains("test-skill");
-        assertThat(content).contains("ghcr.io/org/test-skill");
+    void loadReturnsEmptyManifestWhenTheProjectHasNone() throws IOException {
+        assertThat(SkillsManifest.load(projectRoot).skills()).isEmpty();
+        assertThat(projectRoot.resolve("skills.json")).doesNotExist();
     }
 
     @Test
     void saveAndLoadRoundTrip() throws IOException {
-        var entry = SkillsManifest.SkillEntry.builder()
-            .name("my-skill")
-            .source("ghcr.io/org/my-skill")
-            .version("2.0.0")
-            .build();
+        var manifest = new SkillsManifest(List.of(PULL_REQUEST, REVIEW));
 
-        SkillsManifest original = SkillsManifest.builder().build().addSkill(entry);
-        original.save(tempDir);
-        SkillsManifest loaded = SkillsManifest.load(tempDir);
+        manifest.save(projectRoot);
 
-        assertThat(loaded.skills()).hasSize(1);
-        assertThat(loaded.skills().getFirst().name()).isEqualTo("my-skill");
-        assertThat(loaded.skills().getFirst().source()).isEqualTo("ghcr.io/org/my-skill");
-        assertThat(loaded.skills().getFirst().version()).isEqualTo("2.0.0");
-    }
-
-    // --- addSkill ---
-
-    @Test
-    void addSkillAppendsToEmptyManifest() {
-        var entry = SkillsManifest.SkillEntry.builder()
-            .name("new-skill")
-            .source("ghcr.io/org/new-skill")
-            .version("1.0.0")
-            .build();
-
-        SkillsManifest manifest = SkillsManifest.builder().build().addSkill(entry);
-
-        assertThat(manifest.skills()).hasSize(1);
-        assertThat(manifest.skills().getFirst().name()).isEqualTo("new-skill");
+        assertThat(SkillsManifest.load(projectRoot)).isEqualTo(manifest);
     }
 
     @Test
-    void addSkillKeepsThePositionOfAnExistingEntry() {
-        var first = SkillsManifest.SkillEntry.builder().name("first").source("ghcr.io/org/first").version("1.0.0").build();
-        var second = SkillsManifest.SkillEntry.builder().name("second").source("ghcr.io/org/second").version("1.0.0").build();
-        var third = SkillsManifest.SkillEntry.builder().name("third").source("ghcr.io/org/third").version("1.0.0").build();
+    void savedManifestLeavesOutWhatIsNotSet() throws IOException {
+        new SkillsManifest(List.of(PULL_REQUEST, new SkillEntry("plain", "ghcr.io/org/skills/plain", null, List.of()))).save(projectRoot);
 
-        SkillsManifest manifest = SkillsManifest.builder().build()
-            .addSkill(first)
-            .addSkill(second)
-            .addSkill(third)
-            .addSkill(first.mutate().version("2.0.0").build());
-
-        assertThat(manifest.skills()).extracting(SkillsManifest.SkillEntry::name).containsExactly("first", "second", "third");
-        assertThat(manifest.skills().getFirst().version()).isEqualTo("2.0.0");
+        assertThat(Files.readString(projectRoot.resolve("skills.json")))
+                .doesNotContain("null", "additionalBasePaths")
+                .endsWith("\n");
     }
 
     @Test
-    void addSkillReplacesExistingEntryWithSameName() {
-        var entry1 = SkillsManifest.SkillEntry.builder()
-            .name("skill")
-            .source("ghcr.io/org/skill")
-            .version("1.0.0")
-            .build();
-        var entry2 = entry1.mutate().version("2.0.0").build();
+    void loadReadsAHandWrittenManifest() throws IOException {
+        Files.writeString(projectRoot.resolve("skills.json"), """
+                { "skills": [
+                    { "name": "pull-request", "source": "ghcr.io/org/skills/pull-request", "version": "1.2.0", "additionalBasePaths": null, "note": "x" },
+                    { "name": "plain", "source": "ghcr.io/org/skills/plain" }
+                ], "somethingNew": true }
+                """);
 
-        SkillsManifest manifest = SkillsManifest.builder().build()
-            .addSkill(entry1)
-            .addSkill(entry2);
-
-        assertThat(manifest.skills()).hasSize(1);
-        assertThat(manifest.skills().getFirst().version()).isEqualTo("2.0.0");
-    }
-
-    // --- removeSkill ---
-
-    @Test
-    void removeSkillRemovesExistingEntry() {
-        var entry = SkillsManifest.SkillEntry.builder()
-            .name("to-remove")
-            .source("ghcr.io/org/to-remove")
-            .version("1.0.0")
-            .build();
-
-        SkillsManifest manifest = SkillsManifest.builder().build()
-            .addSkill(entry)
-            .removeSkill("to-remove");
-
-        assertThat(manifest.skills()).isEmpty();
+        assertThat(SkillsManifest.load(projectRoot).skills())
+                .containsExactly(PULL_REQUEST, new SkillEntry("plain", "ghcr.io/org/skills/plain", null, null));
     }
 
     @Test
-    void removeSkillLeavesOtherEntries() {
-        var keep = SkillsManifest.SkillEntry.builder()
-            .name("keep")
-            .source("ghcr.io/org/keep")
-            .version("1.0.0")
-            .build();
-        var remove = SkillsManifest.SkillEntry.builder()
-            .name("remove")
-            .source("ghcr.io/org/remove")
-            .version("1.0.0")
-            .build();
+    void loadFailsClearlyWhenTheFileIsNotValid() throws IOException {
+        Files.writeString(projectRoot.resolve("skills.json"), "{ not json");
 
-        SkillsManifest manifest = SkillsManifest.builder().build()
-            .addSkill(keep)
-            .addSkill(remove)
-            .removeSkill("remove");
-
-        assertThat(manifest.skills()).hasSize(1);
-        assertThat(manifest.skills().getFirst().name()).isEqualTo("keep");
+        assertThatThrownBy(() -> SkillsManifest.load(projectRoot))
+                .isInstanceOf(CliException.class)
+                .hasMessageContaining("skills.json");
     }
 
     @Test
-    void removeSkillIsNoOpWhenNotFound() {
-        var entry = SkillsManifest.SkillEntry.builder()
-            .name("existing")
-            .source("ghcr.io/org/existing")
-            .version("1.0.0")
-            .build();
+    void findReturnsTheSkillWithThatName() {
+        var manifest = new SkillsManifest(List.of(PULL_REQUEST, REVIEW));
 
-        SkillsManifest manifest = SkillsManifest.builder().build()
-            .addSkill(entry)
-            .removeSkill("nonexistent");
-
-        assertThat(manifest.skills()).hasSize(1);
-    }
-
-    // --- findSkill ---
-
-    @Test
-    void findSkillReturnsMatchingEntry() {
-        var entry = SkillsManifest.SkillEntry.builder()
-            .name("target")
-            .source("ghcr.io/org/target")
-            .version("1.0.0")
-            .build();
-
-        SkillsManifest manifest = SkillsManifest.builder().build().addSkill(entry);
-
-        assertThat(manifest.findSkill("target")).isNotNull();
-        assertThat(manifest.findSkill("target").version()).isEqualTo("1.0.0");
+        assertThat(manifest.find("review")).isEqualTo(REVIEW);
+        assertThat(manifest.find("other")).isNull();
     }
 
     @Test
-    void findSkillReturnsNullWhenNotFound() {
-        SkillsManifest manifest = SkillsManifest.builder().build();
-        assertThat(manifest.findSkill("missing")).isNull();
-    }
+    void withAddsANewSkillAtTheEndAndReplacesAnExistingOneInPlace() {
+        var manifest = new SkillsManifest(List.of(PULL_REQUEST, REVIEW));
+        var newer = new SkillEntry("pull-request", "ghcr.io/org/skills/pull-request", "1.3.0", null);
+        var other = new SkillEntry("other", "ghcr.io/org/skills/other", "1.0.0", null);
 
-    // --- additionalBasePaths ---
-
-    @Test
-    void builderSupportsAdditionalBasePaths() {
-        var entry = SkillsManifest.SkillEntry.builder()
-            .name("skill")
-            .source("ghcr.io/org/skill")
-            .version("1.0.0")
-            .additionalBasePaths(List.of(".claude/skills", ".vibe/skills"))
-            .build();
-
-        assertThat(entry.additionalBasePaths()).containsExactly(".claude/skills", ".vibe/skills");
+        assertThat(manifest.with(newer).skills()).containsExactly(newer, REVIEW);
+        assertThat(manifest.with(other).skills()).containsExactly(PULL_REQUEST, REVIEW, other);
+        assertThat(manifest.skills()).containsExactly(PULL_REQUEST, REVIEW);
     }
 
     @Test
-    void additionalBasePathsIsNullByDefault() {
-        var entry = SkillsManifest.SkillEntry.builder()
-            .name("skill")
-            .source("ghcr.io/org/skill")
-            .version("1.0.0")
-            .build();
+    void withoutRemovesTheSkillWithThatName() {
+        var manifest = new SkillsManifest(List.of(PULL_REQUEST, REVIEW));
 
-        assertThat(entry.additionalBasePaths()).isNull();
+        assertThat(manifest.without("pull-request").skills()).containsExactly(REVIEW);
+        assertThat(manifest.without("other")).isEqualTo(manifest);
     }
 
     @Test
-    void loadParsesAdditionalBasePaths() throws IOException {
-        Files.writeString(tempDir.resolve(SkillsManifest.FILENAME), """
-            {
-              "skills": [
-                {
-                  "name": "pull-request",
-                  "source": "ghcr.io/org/skills/pull-request",
-                  "version": "1.2.0",
-                  "additionalBasePaths": [".claude/skills", ".vibe/skills"]
-                }
-              ]
-            }
-            """);
-
-        SkillsManifest manifest = SkillsManifest.load(tempDir);
-
-        assertThat(manifest.skills().getFirst().additionalBasePaths())
-            .containsExactly(".claude/skills", ".vibe/skills");
+    void entryGivesItsReference() {
+        assertThat(PULL_REQUEST.toRef()).isEqualTo(new SkillRef("ghcr.io", "org/skills/pull-request", "1.2.0", null));
+        assertThat(new SkillEntry("plain", "ghcr.io/org/skills/plain", null, null).toRef().effectiveTag()).isEqualTo("latest");
     }
 
     @Test
-    void saveAndLoadRoundTripWithAdditionalBasePaths() throws IOException {
-        var entry = SkillsManifest.SkillEntry.builder()
-            .name("my-skill")
-            .source("ghcr.io/org/my-skill")
-            .version("2.0.0")
-            .additionalBasePaths(List.of(".claude/skills"))
-            .build();
-
-        SkillsManifest original = SkillsManifest.builder().build().addSkill(entry);
-        original.save(tempDir);
-        SkillsManifest loaded = SkillsManifest.load(tempDir);
-
-        assertThat(loaded.skills().getFirst().additionalBasePaths())
-            .containsExactly(".claude/skills");
-    }
-
-    @Test
-    void mutatePreservesAdditionalBasePaths() {
-        var entry = SkillsManifest.SkillEntry.builder()
-            .name("skill")
-            .source("ghcr.io/org/skill")
-            .version("1.0.0")
-            .additionalBasePaths(List.of(".claude/skills"))
-            .build();
-
-        var mutated = entry.mutate().version("2.0.0").build();
-
-        assertThat(mutated.version()).isEqualTo("2.0.0");
-        assertThat(mutated.additionalBasePaths()).containsExactly(".claude/skills");
+    void entryRequiresNameAndSource() {
+        assertThatThrownBy(() -> new SkillEntry("", "source", null, null)).hasMessageContaining("name cannot be null or empty");
+        assertThatThrownBy(() -> new SkillEntry("name", " ", null, null)).hasMessageContaining("source cannot be null or empty");
     }
 
 }

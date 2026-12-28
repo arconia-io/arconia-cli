@@ -1,7 +1,6 @@
 package io.arconia.cli.command.skills;
 
-import java.io.IOException;
-import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import land.oras.Registry;
@@ -16,6 +15,8 @@ import org.springframework.util.CollectionUtils;
 
 import io.arconia.cli.artifact.ArtifactRegistry;
 import io.arconia.cli.command.BaseCommand;
+import io.arconia.cli.skills.SkillsProject;
+import io.arconia.cli.skills.SkillRef;
 import io.arconia.cli.command.options.RegistryOptions;
 import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
@@ -65,47 +66,34 @@ public class SkillsAddCommand extends BaseCommand {
         if (CollectionUtils.isEmpty(skillRefs) && CollectionUtils.isEmpty(skillNames)) {
             throw new CliUsageException("At least one of --ref or --name must be specified.");
         }
-
-        List<String> additionalBasePaths = resolveAgentBasePaths();
-        Path projectRoot = IoUtils.getProjectPath(path);
-        Registry registry = ArtifactRegistry.create(registryOptions);
-        var installer = new SkillInstaller(registry);
-
-        if (!CollectionUtils.isEmpty(skillRefs)) {
+        List<String> additionalBasePaths = CollectionUtils.isEmpty(agents) ? List.of() : checkUsage(() -> AgentVendor.resolveBasePaths(agents));
+        List<SkillRef> refs = new ArrayList<>();
+        if (skillRefs != null) {
             for (String ref : skillRefs) {
-                SkillInstallation.installByRef(ref, installer, projectRoot, additionalBasePaths, console);
+                refs.add(checkUsage(() -> SkillRef.parse(ref)));
             }
         }
 
-        if (!CollectionUtils.isEmpty(skillNames)) {
+        SkillsProject project = SkillsProject.load(IoUtils.getProjectPath(path));
+        Registry registry = ArtifactRegistry.create(registryOptions);
+
+        if (skillNames != null) {
             var collectionService = new SkillCollectionService(registry, console);
-            for (String name : skillNames) {
-                installFromCollection(name, collectionService, installer, projectRoot, additionalBasePaths, console);
+            for (String skillName : skillNames) {
+                SkillCollectionService.SkillMatch match = collectionService.findSkill(skillName, collectionAlias);
+                String ref = match.skill().installRef();
+                if (ref == null) {
+                    throw new CliException("Skill '%s' in collection '%s' has no OCI reference.".formatted(skillName, match.collectionName()));
+                }
+                console.verbose("Skill '%s' found in collection '%s': %s".formatted(skillName, match.collectionName(), ref));
+                refs.add(SkillRef.parse(ref));
             }
         }
-    }
 
-    private List<String> resolveAgentBasePaths() {
-        if (CollectionUtils.isEmpty(agents)) {
-            return List.of();
+        var installer = new SkillInstaller(registry, console);
+        for (SkillRef ref : refs) {
+            installer.install(project, ref, additionalBasePaths);
         }
-        try {
-            return AgentVendor.resolveBasePaths(agents);
-        }
-        catch (IllegalArgumentException ex) {
-            throw new CliUsageException(ex.getMessage());
-        }
-    }
-
-    private void installFromCollection(String skillName, SkillCollectionService collectionService, SkillInstaller installer,
-            Path projectRoot, List<String> additionalBasePaths, CliConsole console) throws IOException {
-        SkillCollectionService.SkillMatch match = collectionService.findSkill(skillName, collectionAlias);
-        String ref = match.skill().installRef();
-        if (ref == null) {
-            throw new CliException("Skill '%s' in collection '%s' has no OCI reference.".formatted(skillName, match.collectionName()));
-        }
-        console.verbose("Resolved skill '%s' from collection '%s': %s".formatted(skillName, match.collectionName(), ref));
-        SkillInstallation.installByRef(ref, installer, projectRoot, additionalBasePaths, console);
     }
 
 }

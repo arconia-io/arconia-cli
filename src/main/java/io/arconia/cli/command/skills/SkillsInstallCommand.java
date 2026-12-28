@@ -1,7 +1,7 @@
 package io.arconia.cli.command.skills;
 
-import java.io.IOException;
-import java.nio.file.Path;
+
+import java.util.List;
 
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.invocation.CommandInvocation;
@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
 
 import io.arconia.cli.artifact.ArtifactRegistry;
 import io.arconia.cli.command.BaseCommand;
+import io.arconia.cli.skills.SkillsProject;
 import io.arconia.cli.command.options.RegistryOptions;
 import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
@@ -39,27 +40,23 @@ public class SkillsInstallCommand extends BaseCommand {
     public RegistryOptions registryOptions;
 
     @Override
-    protected void run(CliConsole console, CommandInvocation invocation) {
-        Path projectRoot = IoUtils.getProjectPath(path);
-
-        SkillsManifest manifest;
-        try {
-            manifest = SkillsManifest.load(projectRoot);
-        }
-        catch (IOException ex) {
-            throw new CliException("Failed to read %s: %s".formatted(SkillsManifest.FILENAME, ex.getMessage()), ex);
-        }
-
-        if (manifest.skills().isEmpty()) {
+    protected void run(CliConsole console, CommandInvocation invocation) throws Exception {
+        SkillsProject project = SkillsProject.load(IoUtils.getProjectPath(path));
+        List<SkillsManifest.SkillEntry> declared = project.manifest().skills();
+        if (declared.isEmpty()) {
             console.info("No skills declared in %s.".formatted(SkillsManifest.FILENAME));
             return;
         }
 
-        console.info("Installing %d skill(s) from %s...".formatted(manifest.skills().size(), SkillsManifest.FILENAME));
-
-        var installer = new SkillInstaller(ArtifactRegistry.create(registryOptions));
-        for (SkillsManifest.SkillEntry entry : manifest.skills()) {
-            SkillInstallation.installDeclared(entry, installer, projectRoot, console);
+        console.info("Installing %d skill(s) from %s...".formatted(declared.size(), SkillsManifest.FILENAME));
+        var installer = new SkillInstaller(ArtifactRegistry.create(registryOptions), console);
+        for (SkillsManifest.SkillEntry entry : declared) {
+            try {
+                installer.installDeclared(project, entry);
+            }
+            catch (IllegalArgumentException ex) {
+                throw new CliException("Invalid skill '%s' in %s: %s".formatted(entry.name(), SkillsManifest.FILENAME, ex.getMessage()), ex);
+            }
         }
     }
 

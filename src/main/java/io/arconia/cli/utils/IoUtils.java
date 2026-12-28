@@ -24,6 +24,8 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import io.arconia.cli.core.CliUsageException;
+
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.util.Assert;
@@ -48,14 +50,19 @@ public final class IoUtils {
     }
 
     /**
-     * Returns the path to the project directory for the given path.
+     * Returns the path to the project directory for the given path, or the working directory without one.
+     *
+     * @throws CliUsageException if the path is not an existing directory
      */
     public static Path getProjectPath(@Nullable String path) {
-        if (StringUtils.hasText(path)) {
-            return Path.of(path).toAbsolutePath();
+        if (!StringUtils.hasText(path)) {
+            return getWorkingDirectory();
         }
-
-        return getWorkingDirectory();
+        Path projectPath = Path.of(path).toAbsolutePath().normalize();
+        if (!Files.isDirectory(projectPath)) {
+            throw new CliUsageException("'%s' is not an existing directory.".formatted(path));
+        }
+        return projectPath;
     }
 
     /**

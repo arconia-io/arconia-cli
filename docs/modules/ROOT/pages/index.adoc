@@ -83,6 +83,8 @@ The following options are available on every command, and can be placed before o
 
 The version of the CLI is shown by `arconia --version`, `arconia -v` or `arconia version`.
 
+NOTE: Commands that work on a project take a `--path` option. Without it, they use the current working directory. The path must be an existing directory.
+
 == Output and Exit Codes
 
 The results of a command are written to the standard output. Errors, verbose details and diagnostic logs are written to the standard error, so that the output of a command can be safely piped to other tools or saved to a file. Colors are used only when writing to a terminal, and can be turned off by setting the https://no-color.org[`NO_COLOR`] environment variable.

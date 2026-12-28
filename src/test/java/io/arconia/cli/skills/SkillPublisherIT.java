@@ -77,7 +77,7 @@ class SkillPublisherIT extends OciIntegrationTests {
         publisher.publish(skill, ref("installable/pull-request", "1.0.0"), List.of(), Map.of(), null);
         Path project = Files.createDirectory(tempDir.resolve("project"));
 
-        new SkillInstaller(registry).install(SkillRef.parse("%s/installable/pull-request:1.0.0".formatted(registryUrl)), project, List.of());
+        new SkillInstaller(registry, console).install(SkillsProject.load(project), SkillRef.parse("%s/installable/pull-request:1.0.0".formatted(registryUrl)), List.of());
 
         Path installed = project.resolve(".agents/skills/pull-request");
         assertThat(installed.resolve("SKILL.md")).exists();
@@ -95,13 +95,13 @@ class SkillPublisherIT extends OciIntegrationTests {
         Path project = Files.createDirectory(tempDir.resolve("project"));
         String installRef = new SkillCollection.Skill("pull-request", "1.0.0", null, recorded.ref(), recorded.digest()).installRef();
 
-        new SkillInstaller(registry).install(SkillRef.parse(installRef), project, List.of());
+        new SkillInstaller(registry, console).install(SkillsProject.load(project), SkillRef.parse(installRef), List.of());
 
         assertThat(project.resolve(".agents/skills/pull-request/content.md")).hasContent("first");
-        SkillsLockfile.Source source = SkillsLockfile.load(project).findEntry("pull-request").source();
+        SkillsLockfile.Source source = SkillsLockfile.load(project).find("pull-request").source();
         assertThat(source.tag()).isEqualTo("1.0.0");
         assertThat(source.digest()).isEqualTo(recorded.digest());
-        assertThat(SkillsManifest.load(project).findSkill("pull-request").version()).isEqualTo("1.0.0");
+        assertThat(SkillsManifest.load(project).find("pull-request").version()).isEqualTo("1.0.0");
     }
 
     @Test

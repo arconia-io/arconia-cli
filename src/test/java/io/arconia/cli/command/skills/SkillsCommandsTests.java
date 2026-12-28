@@ -129,7 +129,8 @@ class SkillsCommandsTests {
         assertThat(exitCode).isZero();
         assertThat(output.getOut())
                 .contains("Usage: arconia skills update")
-                .contains("--name=<name> | --all")
+                .contains("--name=<name>")
+                .doesNotContain("--all")
                 .contains("--path")
                 .contains("--registry-insecure");
         assertThat(output.getErr()).isEmpty();
@@ -191,11 +192,11 @@ class SkillsCommandsTests {
     }
 
     @Test
-    void whenUpdateWithNameAndAllThenUsageError(CapturedOutput output) {
-        int exitCode = ArconiaCliRunner.run("skills", "update", "--name", "demo", "--all");
+    void whenUpdateWithAllThenUsageError(CapturedOutput output) {
+        int exitCode = ArconiaCliRunner.run("skills", "update", "--all");
 
         assertThat(exitCode).isEqualTo(2);
-        assertThat(output.getErr()).contains("mutually exclusive");
+        assertThat(output.getErr()).contains("The option --all is unknown");
         assertThat(output.getOut()).isEmpty();
     }
 
@@ -260,10 +261,10 @@ class SkillsCommandsTests {
     void whenUpdateUnknownSkillThenFail(@TempDir Path projectDir, CapturedOutput output) throws IOException {
         installSkill(projectDir);
 
-        int exitCode = ArconiaCliRunner.run("skills", "update", "--name", "nope", "--path", projectDir.toString());
+        int exitCode = ArconiaCliRunner.run("skills", "update", "--name", "pull-request,nope", "--path", projectDir.toString());
 
         assertThat(exitCode).isEqualTo(1);
-        assertThat(output.getErr()).contains("None of the specified skills are installed.");
+        assertThat(output.getErr()).contains("Not installed: nope.");
     }
 
     @Test
@@ -292,13 +293,46 @@ class SkillsCommandsTests {
     }
 
     @Test
-    void whenRemoveUnknownSkillThenNothingHappens(@TempDir Path projectDir, CapturedOutput output) throws IOException {
+    void whenRemoveUnknownSkillThenSaySoAndLeaveTheProjectAlone(@TempDir Path projectDir, CapturedOutput output) throws IOException {
         installSkill(projectDir);
+        String lockfile = Files.readString(projectDir.resolve("skills.lock.json"));
 
         int exitCode = ArconiaCliRunner.run("skills", "remove", "--name", "nope", "--yes", "--path", projectDir.toString());
 
-        assertThat(exitCode).isZero();
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(output.getErr()).contains("Not installed: nope.");
         assertThat(projectDir.resolve(".agents/skills/pull-request/SKILL.md")).exists();
+        assertThat(projectDir.resolve("skills.lock.json")).hasContent(lockfile);
+    }
+
+    @Test
+    void whenRemoveInAProjectWithoutSkillsThenNoFilesAreCreated(@TempDir Path projectDir, CapturedOutput output) {
+        int exitCode = ArconiaCliRunner.run("skills", "remove", "--name", "nope", "--yes", "--path", projectDir.toString());
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(projectDir).isEmptyDirectory();
+    }
+
+    @Test
+    void whenPathDoesNotExistThenUsageError(@TempDir Path projectDir, CapturedOutput output) {
+        Path missing = projectDir.resolve("missing");
+
+        for (String command : new String[] { "list", "install", "update" }) {
+            assertThat(ArconiaCliRunner.run("skills", command, "--path", missing.toString())).as(command).isEqualTo(2);
+        }
+        assertThat(ArconiaCliRunner.run("skills", "add", "--ref", "localhost:1/skills/demo:1.0.0", "--path", missing.toString())).isEqualTo(2);
+
+        assertThat(output.getErr()).contains("is not an existing directory");
+        assertThat(missing).doesNotExist();
+    }
+
+    @Test
+    void whenAddWithInvalidReferenceThenUsageError(@TempDir Path projectDir, CapturedOutput output) {
+        int exitCode = ArconiaCliRunner.run("skills", "add", "--ref", "not a reference", "--path", projectDir.toString());
+
+        assertThat(exitCode).isEqualTo(2);
+        assertThat(output.getErr()).contains("Invalid skill name 'not a reference'");
+        assertThat(projectDir).isEmptyDirectory();
     }
 
     @Test

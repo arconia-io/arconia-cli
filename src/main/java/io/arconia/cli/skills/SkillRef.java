@@ -6,33 +6,22 @@ import org.springframework.util.StringUtils;
 
 import land.oras.ContainerRef;
 
+import io.arconia.cli.utils.OciUtils;
+
 /**
- * A parsed OCI reference for an agent skill artifact.
- * <p>
- * Wraps {@link ContainerRef} from the ORAS SDK to provide convenience
- * methods for working with skill artifact references of the form:
- * <pre>
- * ghcr.io/arconia-io/agent-skills/pull-request:1.2.0
- * ghcr.io/arconia-io/agent-skills/pull-request@sha256:abc123...
- * ghcr.io/arconia-io/agent-skills/pull-request:1.2.0@sha256:abc123...
- * </pre>
+ * The OCI reference of an agent skill: where it is published and which version of it is meant.
  *
- * @param registry the OCI registry hostname (e.g., {@code ghcr.io})
- * @param repository the repository path within the registry (e.g., {@code arconia-io/agent-skills/pull-request})
- * @param tag the mutable version tag, may be {@code null} if only a digest is specified
- * @param digest the immutable manifest digest, may be {@code null} if only a tag is specified
+ * @param registry the registry host (e.g. {@code ghcr.io})
+ * @param repository the repository in the registry (e.g. {@code org/skills/pull-request})
+ * @param tag the version tag, if any
+ * @param digest the digest of the artifact, if known
  */
 public record SkillRef(
-    String registry,
-    String repository,
-    @Nullable String tag,
-    @Nullable String digest
+        String registry,
+        String repository,
+        @Nullable String tag,
+        @Nullable String digest
 ) {
-
-    /**
-     * Default tag used when no tag is specified.
-     */
-    public static final String DEFAULT_TAG = "latest";
 
     public SkillRef {
         Assert.hasText(registry, "registry cannot be null or empty");
@@ -43,152 +32,62 @@ public record SkillRef(
     }
 
     /**
-     * Parses an OCI reference string into a {@link SkillRef}.
+     * Parses a reference such as {@code ghcr.io/org/skills/pull-request:1.2.0}.
+     * Without a tag or a digest, the tag is {@code latest}.
      *
-     * @param reference the full OCI reference (e.g., {@code ghcr.io/org/repo/skill:1.0.0})
-     * @return the parsed skill reference
+     * @throws IllegalArgumentException if the reference is not valid, or does not end with a valid skill name
      */
     public static SkillRef parse(String reference) {
         Assert.hasText(reference, "reference cannot be null or empty");
         ContainerRef containerRef = ContainerRef.parse(reference);
-        return new SkillRef(
-            containerRef.getRegistry(),
-            containerRef.getFullRepository(),
-            containerRef.getTag(),
-            containerRef.getDigest()
-        );
+        SkillRef skillRef = new SkillRef(containerRef.getRegistry(), containerRef.getFullRepository(), containerRef.getTag(), containerRef.getDigest());
+        // The last segment is the skill name, which becomes a directory name.
+        SkillConfig.validateName(skillRef.skillName());
+        return skillRef;
+    }
+
+    public SkillRef withTag(String newTag) {
+        return new SkillRef(registry, repository, newTag, digest);
+    }
+
+    public SkillRef withDigest(String newDigest) {
+        return new SkillRef(registry, repository, tag, newDigest);
     }
 
     /**
-     * Extracts the skill name from the repository path.
-     * The skill name is the last segment of the repository path.
-     *
-     * @return the skill name (e.g., {@code pull-request} from {@code arconia-io/agent-skills/pull-request})
+     * Returns the name of the skill: the last segment of the repository.
      */
     public String skillName() {
-        int lastSlash = repository.lastIndexOf('/');
-        return lastSlash >= 0 ? repository.substring(lastSlash + 1) : repository;
+        return repository.substring(repository.lastIndexOf('/') + 1);
     }
 
     /**
-     * Returns the effective tag, defaulting to {@value #DEFAULT_TAG} if no tag is set.
-     *
-     * @return the tag or {@code "latest"}
+     * Returns the registry and repository, without tag or digest.
      */
+    public String source() {
+        return "%s/%s".formatted(registry, repository);
+    }
+
     public String effectiveTag() {
-        return StringUtils.hasText(tag) ? tag : DEFAULT_TAG;
+        return StringUtils.hasText(tag) ? tag : OciUtils.DEFAULT_TAG;
     }
 
-    /**
-     * Returns the full OCI reference string with tag.
-     *
-     * @return reference in the form {@code registry/repository:tag}
-     */
     public String fullTagReference() {
-        return "%s/%s:%s".formatted(registry, repository, effectiveTag());
+        return "%s:%s".formatted(source(), effectiveTag());
     }
 
     /**
-     * Returns the full OCI reference string with digest, if available.
-     *
-     * @return reference in the form {@code registry/repository@digest}, or {@code null} if no digest
-     */
-    @Nullable
-    public String fullDigestReference() {
-        if (!StringUtils.hasText(digest)) {
-            return null;
-        }
-        return "%s/%s@%s".formatted(registry, repository, digest);
-    }
-
-    /**
-     * Returns the fully qualified reference, preferring the digest for pinning.
-     * <ul>
-     *   <li>tag + digest → {@code registry/repository:tag@digest}</li>
-     *   <li>tag only    → {@code registry/repository:tag}</li>
-     *   <li>digest only → {@code registry/repository@digest}</li>
-     * </ul>
-     *
-     * @return the most precise OCI reference for this skill
+     * Returns the reference with everything that is known: the tag, the digest or both.
      */
     public String fullReference() {
-        if (StringUtils.hasText(digest) && StringUtils.hasText(tag)) {
-            return "%s/%s:%s@%s".formatted(registry, repository, tag, digest);
+        if (!StringUtils.hasText(digest)) {
+            return fullTagReference();
         }
-        if (StringUtils.hasText(digest)) {
-            return "%s/%s@%s".formatted(registry, repository, digest);
-        }
-        return fullTagReference();
+        return StringUtils.hasText(tag) ? "%s:%s@%s".formatted(source(), tag, digest) : "%s@%s".formatted(source(), digest);
     }
 
-    /**
-     * Converts this skill reference to an ORAS {@link ContainerRef}.
-     *
-     * @return the ORAS container reference
-     */
     public ContainerRef toContainerRef() {
         return ContainerRef.parse(fullReference());
-    }
-
-    /**
-     * Creates a new builder for {@link SkillRef}.
-     *
-     * @return a new builder
-     */
-    public static Builder builder() {
-        return new Builder();
-    }
-
-    /**
-     * Returns a builder pre-populated with the values from this reference,
-     * allowing selective modification.
-     *
-     * @return a pre-populated builder
-     */
-    public Builder mutate() {
-        return new Builder()
-            .registry(registry)
-            .repository(repository)
-            .tag(tag)
-            .digest(digest);
-    }
-
-    /**
-     * Builder for {@link SkillRef}.
-     */
-    public static class Builder {
-
-        private String registry;
-        private String repository;
-        private @Nullable String tag;
-        private @Nullable String digest;
-
-        private Builder() {}
-
-        public Builder registry(String registry) {
-            this.registry = registry;
-            return this;
-        }
-
-        public Builder repository(String repository) {
-            this.repository = repository;
-            return this;
-        }
-
-        public Builder tag(@Nullable String tag) {
-            this.tag = tag;
-            return this;
-        }
-
-        public Builder digest(@Nullable String digest) {
-            this.digest = digest;
-            return this;
-        }
-
-        public SkillRef build() {
-            return new SkillRef(registry, repository, tag, digest);
-        }
-
     }
 
 }

@@ -1,5 +1,6 @@
 package io.arconia.cli.skills;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -9,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.util.Assert;
 
 import land.oras.ContainerRef;
@@ -18,6 +20,8 @@ import land.oras.Registry;
 import land.oras.utils.ArchiveUtils;
 import land.oras.utils.SupportedCompression;
 
+import io.arconia.cli.core.CliConsole;
+import io.arconia.cli.core.CliException;
 import io.arconia.cli.utils.IoUtils;
 
 /**
@@ -33,146 +37,146 @@ import io.arconia.cli.utils.IoUtils;
  */
 public final class SkillInstaller {
 
-    /**
-     * Default skills directory path relative to the project root.
-     */
     public static final String DEFAULT_SKILLS_PATH = ".agents/skills";
 
     private final Registry registry;
+    private final CliConsole console;
 
-    /**
-     * Creates a new installer using the given registry client.
-     *
-     * @param registry the ORAS registry client
-     */
-    public SkillInstaller(Registry registry) {
+    public SkillInstaller(Registry registry, CliConsole console) {
         Assert.notNull(registry, "registry cannot be null");
+        Assert.notNull(console, "console cannot be null");
         this.registry = registry;
+        this.console = console;
     }
 
     /**
-     * Result of a successful skill installation.
+     * Installs a skill in the project and declares it in the manifest: what {@code skills add}
+     * and {@code skills update} do.
      *
-     * @param ref the skill reference with resolved digest
-     * @param skillName the installed skill name
-     * @param installPath the path where the skill was extracted
+     * @param additionalBasePaths the directories of other agent vendors to link the skill from
+     * @throws CliException if a skill with the same name is installed from somewhere else
      */
-    public record InstallResult(
-        SkillRef ref,
-        String skillName,
-        Path installPath
-    ) {
-        public InstallResult {
-            Assert.notNull(ref, "ref cannot be null");
-            Assert.hasText(skillName, "skillName cannot be empty");
-            Assert.notNull(installPath, "installPath cannot be null");
-        }
-    }
-
-    /**
-     * Installs a skill from an OCI artifact into the project's default skills directory.
-     *
-     * @param skillRef the OCI reference for the skill artifact
-     * @param projectRoot the project root directory
-     * @return the result of the installation
-     * @throws IOException if the artifact cannot be pulled or extracted
-     */
-    public InstallResult install(SkillRef skillRef, Path projectRoot) throws IOException {
-        return install(skillRef, projectRoot, List.of());
-    }
-
-    /**
-     * Installs a skill from an OCI artifact into the project.
-     * <p>
-     * The skill is always extracted to the default {@code .agents/skills} directory.
-     * If additional base paths are specified, a per-skill symbolic link is created in each
-     * vendor directory pointing back to the primary install location. The OCI artifact is
-     * only fetched once.
-     *
-     * @param skillRef the OCI reference for the skill artifact
-     * @param projectRoot the project root directory
-     * @param additionalBasePaths extra base directories to copy the skill into (e.g. {@code .claude/skills})
-     * @return the result of the installation
-     * @throws IOException if the artifact cannot be pulled or extracted
-     */
-    public InstallResult install(SkillRef skillRef, Path projectRoot, List<String> additionalBasePaths) throws IOException {
-        return install(skillRef, projectRoot, additionalBasePaths, true);
-    }
-
-    /**
-     * Installs a skill declared in {@code skills.json}, as {@code arconia skills install} does.
-     * <p>
-     * If the lock file records the same source and version, exactly the locked content is installed,
-     * even if the version tag points to something else by now. Otherwise the declared version is
-     * resolved and locked. The manifest is the input here: it is never modified.
-     *
-     * @param entry the skill declared in the manifest
-     * @param projectRoot the project root directory
-     * @return the result of the installation
-     * @throws IOException if the artifact cannot be pulled or extracted
-     */
-    public InstallResult installDeclared(SkillsManifest.SkillEntry entry, Path projectRoot) throws IOException {
-        Assert.notNull(entry, "entry cannot be null");
-        Assert.notNull(projectRoot, "projectRoot cannot be null");
-
-        SkillRef skillRef = SkillRef.parse(entry.version() != null ? "%s:%s".formatted(entry.source(), entry.version()) : entry.source());
-
-        SkillsLockfile.LockfileEntry locked = SkillsLockfile.load(projectRoot).findEntry(skillRef.skillName());
-        if (locked != null
-                && locked.source().registry().equals(skillRef.registry())
-                && locked.source().repository().equals(skillRef.repository())
-                && locked.source().tag().equals(skillRef.effectiveTag())) {
-            skillRef = skillRef.mutate().tag(skillRef.effectiveTag()).digest(locked.source().digest()).build();
-        }
-
-        List<String> additionalBasePaths = entry.additionalBasePaths() != null ? entry.additionalBasePaths() : List.of();
-        return install(skillRef, projectRoot, additionalBasePaths, false);
-    }
-
-    private InstallResult install(SkillRef skillRef, Path projectRoot, List<String> additionalBasePaths,
-                                  boolean declareInManifest) throws IOException {
+    public SkillsLockfile.LockfileEntry install(SkillsProject project, SkillRef skillRef, List<String> additionalBasePaths) throws IOException {
+        Assert.notNull(project, "project cannot be null");
         Assert.notNull(skillRef, "skillRef cannot be null");
-        Assert.notNull(projectRoot, "projectRoot cannot be null");
         Assert.notNull(additionalBasePaths, "additionalBasePaths cannot be null");
 
-        // 1. Resolve the manifest to get the digest
+        String skillName = skillRef.skillName();
+        SkillsLockfile.LockfileEntry installed = project.lockfile().find(skillName);
+        SkillsManifest.SkillEntry declared = project.manifest().find(skillName);
+        String otherSource = installed != null && !installed.source().repositoryRef().equals(skillRef.source()) ? installed.source().repositoryRef()
+                : declared != null && !declared.source().equals(skillRef.source()) ? declared.source()
+                : null;
+        if (otherSource != null) {
+            throw new CliException("A skill named '%s' is already installed from %s. Remove it first with 'arconia skills remove --name %s'."
+                    .formatted(skillName, otherSource, skillName));
+        }
+
+        SkillsLockfile.LockfileEntry entry = installFiles(project, skillRef, additionalBasePaths);
+        project.declare(new SkillsManifest.SkillEntry(skillName, skillRef.source(), skillRef.effectiveTag(), additionalBasePaths));
+        project.save();
+        return entry;
+    }
+
+    /**
+     * Installs a skill the manifest declares, without changing the manifest: what {@code skills install} does.
+     * <p>
+     * When the lockfile records the same source and version, the locked digest is installed,
+     * so that everyone working on the project gets the same content. Otherwise the declared
+     * version is resolved and the lockfile is updated.
+     */
+    public SkillsLockfile.LockfileEntry installDeclared(SkillsProject project, SkillsManifest.SkillEntry declared) throws IOException {
+        Assert.notNull(project, "project cannot be null");
+        Assert.notNull(declared, "declared cannot be null");
+
+        SkillRef skillRef = declared.toRef();
+        SkillsLockfile.LockfileEntry locked = project.lockfile().find(skillRef.skillName());
+        if (locked != null
+                && locked.source().repositoryRef().equals(skillRef.source())
+                && locked.source().tag().equals(skillRef.effectiveTag())) {
+            skillRef = skillRef.withTag(skillRef.effectiveTag()).withDigest(locked.source().digest());
+        }
+
+        List<String> additionalBasePaths = declared.additionalBasePaths() != null ? declared.additionalBasePaths() : List.of();
+        SkillsLockfile.LockfileEntry entry = installFiles(project, skillRef, additionalBasePaths);
+        project.save();
+        return entry;
+    }
+
+    /**
+     * Deletes the files of an installed skill and removes it from the manifest and the lockfile.
+     * A path that does not look like an installed skill is left in place.
+     *
+     * @return the paths that were left in place
+     */
+    public static List<String> uninstall(SkillsProject project, SkillsLockfile.LockfileEntry entry, CliConsole console) throws IOException {
+        Assert.notNull(project, "project cannot be null");
+        Assert.notNull(entry, "entry cannot be null");
+        Assert.notNull(console, "console cannot be null");
+
+        List<String> leftInPlace = new ArrayList<>();
+        Path projectRoot = project.root();
+        for (String relativePath : entry.allPaths()) {
+            Path path = projectRoot.resolve(relativePath).normalize();
+            try {
+                if (!path.startsWith(projectRoot) || path.equals(projectRoot)) {
+                    throw new IllegalArgumentException("Refusing to delete '%s': it is not inside the project.".formatted(relativePath));
+                }
+                if (relativePath.equals(entry.path())) {
+                    if (Files.exists(path)) {
+                        IoUtils.deleteSkillDirectory(path, projectRoot, DEFAULT_SKILLS_PATH);
+                    }
+                }
+                else {
+                    IoUtils.deleteSkillLink(path, entry.name());
+                }
+                console.verbose("Deleted: %s".formatted(path));
+            }
+            catch (IllegalArgumentException ex) {
+                console.warn(ex.getMessage());
+                leftInPlace.add(relativePath);
+            }
+        }
+
+        project.remove(entry.name());
+        project.save();
+        return leftInPlace;
+    }
+
+    private SkillsLockfile.LockfileEntry installFiles(SkillsProject project, SkillRef skillRef, List<String> additionalBasePaths) throws IOException {
+        Path projectRoot = project.root();
+        String skillName = skillRef.skillName();
+
+        console.info("Installing skill: %s".formatted(skillRef.fullTagReference()));
+
         ContainerRef containerRef = skillRef.toContainerRef();
         Manifest manifest = registry.getManifest(containerRef);
-        String digest = manifest.getDigest();
-        SkillRef resolvedRef = skillRef.mutate().digest(digest).build();
+        SkillRef resolvedRef = skillRef.withDigest(manifest.getDigest());
 
-        // 2. Use the repository slug as the skill name (last segment of the OCI ref path).
-        //    It becomes a directory name, so it must be a valid skill name.
-        String skillName = skillRef.skillName();
-        SkillConfig.validateName(skillName);
-
-        // 3. Prepare the primary installation directory
         Path skillsDir = projectRoot.resolve(DEFAULT_SKILLS_PATH);
         Path installPath = skillsDir.resolve(skillName);
 
-        // 4. Check the additional vendor directories before changing anything
+        // Check everything before changing anything in the project.
+        SkillsLockfile.LockfileEntry installed = project.lockfile().find(skillName);
         List<Path> vendorInstallPaths = new ArrayList<>();
         for (String basePath : additionalBasePaths) {
             Path vendorInstallPath = projectRoot.resolve(basePath).resolve(skillName).normalize();
             validateInsideProjectRoot(vendorInstallPath, projectRoot, basePath);
-            validateReplaceable(vendorInstallPath, skillName, projectRoot);
+            validateReplaceable(vendorInstallPath, installed, projectRoot);
             vendorInstallPaths.add(vendorInstallPath);
         }
-
         validateArtifactType(manifest, skillRef);
         Layer contentLayer = findContentLayer(manifest, skillRef);
 
-        // 5. Download and extract the content into a project-local temp directory,
-        //    check it is the expected skill, and only then put it in place
+        // Extract next to the target, check the content, then swap it in.
         Path tempDir = IoUtils.createTempDirectory(projectRoot);
         try {
             Path archive = tempDir.resolve("content.tar.gz");
             registry.fetchBlob(containerRef.withDigest(contentLayer.getDigest()), archive);
-
             Path extractionDir = Files.createDirectory(tempDir.resolve("content"));
             ArchiveUtils.uncompressuntar(archive, extractionDir, SupportedCompression.GZIP.getMediaType());
-
             Path extractedSkill = findExtractedSkill(extractionDir, skillName, skillRef);
+
             Files.createDirectories(skillsDir);
             replaceSkillDirectory(extractedSkill, installPath, tempDir.resolve("previous"));
         }
@@ -180,36 +184,44 @@ public final class SkillInstaller {
             IoUtils.deleteTempDirectory(tempDir);
         }
 
-        // 6. Create symlinks in additional vendor directories
-        List<String> resolvedAdditionalPaths = new ArrayList<>();
+        List<String> additionalPaths = new ArrayList<>();
         for (Path vendorInstallPath : vendorInstallPaths) {
-            // A copy made by a previous installation (where symlinks are not available) is replaced.
             if (Files.isDirectory(vendorInstallPath, LinkOption.NOFOLLOW_LINKS)) {
                 IoUtils.deleteSkillLink(vendorInstallPath, skillName);
             }
             IoUtils.createSkillSymlink(vendorInstallPath, installPath);
-            resolvedAdditionalPaths.add(projectRoot.relativize(vendorInstallPath).toString());
+            additionalPaths.add(relativePath(projectRoot, vendorInstallPath));
         }
 
-        // 7. Declare the skill in skills.json, unless it is installed from it
-        if (declareInManifest) {
-            updateManifest(skillRef, skillName, additionalBasePaths, projectRoot);
+        // The lockfile is left as it is when the same artifact is already installed in the same places.
+        SkillsLockfile.Source source = SkillsLockfile.Source.of(resolvedRef);
+        String path = relativePath(projectRoot, installPath);
+        boolean unchanged = installed != null
+                && installed.source().digest().equals(source.digest())
+                && installed.source().tag().equals(source.tag())
+                && installed.source().repositoryRef().equals(source.repositoryRef())
+                && installed.allPaths().equals(Stream.concat(Stream.of(path), additionalPaths.stream()).toList());
+        SkillsLockfile.LockfileEntry entry = unchanged ? installed
+                : new SkillsLockfile.LockfileEntry(skillName, path, additionalPaths, source, Instant.now().toString());
+        if (!unchanged) {
+            project.lock(entry);
         }
 
-        // 8. Update skills.lock.json
-        updateLockfile(resolvedRef, skillName, installPath, resolvedAdditionalPaths, projectRoot);
-
-        return new InstallResult(resolvedRef, skillName, installPath);
+        console.info("Installed skill '%s' in %s".formatted(skillName, path));
+        if (!additionalPaths.isEmpty()) {
+            console.info("  Also linked from: %s".formatted(String.join(", ", additionalPaths)));
+        }
+        console.verbose("Digest: %s".formatted(source.digest()));
+        return entry;
     }
 
     /**
-     * Validates that the resolved path is inside the project root.
-     * Prevents path traversal via malicious {@code additionalBasePaths} in {@code skills.json}.
-     *
-     * @param resolvedPath the resolved absolute path to validate
-     * @param projectRoot the project root directory
-     * @param basePath the original base path (for error messages)
+     * Returns a path relative to the project, with {@code /} on every platform: it is written to files that are shared.
      */
+    private static String relativePath(Path projectRoot, Path path) {
+        return projectRoot.relativize(path.toAbsolutePath().normalize()).toString().replace(File.separatorChar, '/');
+    }
+
     private static void validateInsideProjectRoot(Path resolvedPath, Path projectRoot, String basePath) {
         Path normalizedResolved = resolvedPath.toAbsolutePath().normalize();
         Path normalizedRoot = projectRoot.toAbsolutePath().normalize();
@@ -316,17 +328,14 @@ public final class SkillInstaller {
      *
      * @throws IOException if a file or directory not managed by the installer exists at the location
      */
-    private static void validateReplaceable(Path vendorInstallPath, String skillName, Path projectRoot) throws IOException {
+    private static void validateReplaceable(Path vendorInstallPath, SkillsLockfile.@Nullable LockfileEntry installed, Path projectRoot) throws IOException {
         if (!Files.exists(vendorInstallPath, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(vendorInstallPath)) {
             return;
         }
 
-        String relativePath = projectRoot.toAbsolutePath().normalize()
-                .relativize(vendorInstallPath.toAbsolutePath().normalize()).toString();
-        SkillsLockfile.LockfileEntry lockEntry = SkillsLockfile.load(projectRoot).findEntry(skillName);
-        boolean installedBefore = lockEntry != null && lockEntry.additionalPaths() != null
-                && lockEntry.additionalPaths().contains(relativePath);
-
+        String relativePath = relativePath(projectRoot, vendorInstallPath);
+        boolean installedBefore = installed != null && installed.additionalPaths() != null
+                && installed.additionalPaths().contains(relativePath);
         if (!installedBefore || !Files.isDirectory(vendorInstallPath, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException(
                 "'%s' already exists and was not created by the Arconia CLI. Move or delete it, then try again."
@@ -337,55 +346,5 @@ public final class SkillInstaller {
     /**
      * Updates the {@code skills.json} manifest file with the newly installed skill.
      */
-    private void updateManifest(SkillRef ref, String skillName, List<String> additionalBasePaths,
-                                Path projectRoot) throws IOException {
-        SkillsManifest manifest = SkillsManifest.load(projectRoot);
-
-        var entryBuilder = SkillsManifest.SkillEntry.builder()
-            .name(skillName)
-            .source("%s/%s".formatted(ref.registry(), ref.repository()))
-            .version(ref.effectiveTag());
-
-        if (!additionalBasePaths.isEmpty()) {
-            entryBuilder.additionalBasePaths(additionalBasePaths);
-        }
-
-        // The file is written only when something changed, so that its formatting is left alone otherwise.
-        SkillsManifest.SkillEntry entry = entryBuilder.build();
-        if (!entry.equals(manifest.findSkill(skillName))) {
-            manifest.addSkill(entry).save(projectRoot);
-        }
-    }
-
-    /**
-     * Updates the {@code skills.lock.json} lock file with the exact resolved reference.
-     */
-    private void updateLockfile(SkillRef resolvedRef, String skillName, Path installPath,
-                                List<String> additionalPaths, Path projectRoot) throws IOException {
-        SkillsLockfile lockfile = SkillsLockfile.load(projectRoot);
-
-        var source = SkillsLockfile.Source.builder()
-            .registry(resolvedRef.registry())
-            .repository(resolvedRef.repository())
-            .tag(resolvedRef.effectiveTag())
-            .digest(resolvedRef.digest())
-            .ref(resolvedRef.fullReference())
-            .build();
-
-        String relativePath = projectRoot.relativize(installPath).toString();
-
-        var entryBuilder = SkillsLockfile.LockfileEntry.builder()
-            .name(skillName)
-            .path(relativePath)
-            .source(source)
-            .installedAt(Instant.now().toString());
-
-        if (!additionalPaths.isEmpty()) {
-            entryBuilder.additionalPaths(additionalPaths);
-        }
-
-        lockfile = lockfile.addOrUpdateEntry(entryBuilder.build());
-        lockfile.save(projectRoot);
-    }
 
 }

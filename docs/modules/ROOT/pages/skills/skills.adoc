@@ -44,6 +44,8 @@ The agent configuration is persisted in `skills.json` (via the `additionalBasePa
 
 Add agent skills to your project. You must provide either direct OCI references or lookup names from a registered collection.
 
+A skill is installed in a directory named after the last segment of its reference, so a project can have one skill of each name. Adding a skill whose name is already installed from another source is refused: remove the installed one first.
+
 [source,shell]
 ----
 arconia skills add --ref ghcr.io/org/repo/skill:1.0.0
@@ -91,7 +93,7 @@ arconia skills add --name my-skill --agent claude --agent vibe
 
 Install all agent skills declared in the project's configuration (`skills.json`). If a skill entry includes `additionalBasePaths`, symlinks are also created in those vendor directories.
 
-`skills.json` declares which skills the project uses, and `skills.lock.json` records the exact content that was installed for each of them (its digest). Commit both files. When the lock file has an entry for the declared source and version, `install` installs exactly that content, so that everyone working on the project gets the same skills. Otherwise it resolves the declared version and records it in the lock file. `install` never modifies `skills.json`.
+`skills.json` declares which skills the project uses, and `skills.lock.json` records the exact content that was installed for each of them (its digest). Commit both files. When the lock file has an entry for the declared source and version, `install` installs exactly that content, so that everyone working on the project gets the same skills. Otherwise it resolves the declared version and records it in the lock file. `install` never modifies `skills.json`, and leaves `skills.lock.json` as it is when what it records is already installed.
 
 [source,shell]
 ----
@@ -139,7 +141,7 @@ arconia skills list
 
 === `remove`
 
-Remove agent skills from the project. This deletes the skill from the primary `.agents/skills` directory and removes any vendor symlinks recorded in the lockfile.
+Remove agent skills from the project. This deletes the skill from the primary `.agents/skills` directory, removes any vendor symlinks recorded in the lockfile, and removes the skill from `skills.json` and `skills.lock.json`. A name that is not installed is reported and the command fails, after removing the other skills.
 
 [source,shell]
 ----
@@ -174,7 +176,7 @@ The update follows one rule:
 * A skill installed with a version (for example `1.0.0`) moves to the newest stable version available in its repository. It never moves to an older version or to a pre-release.
 * A skill installed with any other tag (for example `latest`) stays on that tag, and is refreshed when the tag points to new content.
 
-The new version is recorded in both `skills.json` and `skills.lock.json`. To keep a skill on its current version, update the others by name with `--name`.
+The new version is recorded in both `skills.json` and `skills.lock.json`. To keep a skill on its current version, update the others by name with `--name`. A name that is not installed is an error. A skill that cannot be updated does not stop the others: the command reports it and fails at the end.
 
 [source,shell]
 ----
@@ -191,10 +193,6 @@ arconia skills update --name some-skill
 |`--name`
 |
 |Update a specific skill by name. Repeat the option or separate values with commas. If omitted, updates all installed skills.
-
-|`--all`
-|`false`
-|Update all agent skills in the project.
 
 |`--path`
 |_(current directory)_
