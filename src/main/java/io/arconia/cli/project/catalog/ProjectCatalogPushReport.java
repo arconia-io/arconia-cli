@@ -11,6 +11,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.springframework.util.Assert;
 
 import io.arconia.cli.json.JsonParser;
+import io.arconia.cli.utils.IoUtils;
 
 /**
  * Model for a report generated when a project catalog is pushed to a registry.
@@ -93,7 +94,7 @@ public record ProjectCatalogPushReport(
         Assert.notNull(path, "path cannot be null");
 
         String json = JsonParser.toJsonPrettyPrint(this);
-        Files.writeString(path, json + "\n");
+        IoUtils.writeAtomically(path, json + "\n");
     }
 
     public static ProjectCatalogPushReport load(Path path) throws IOException {

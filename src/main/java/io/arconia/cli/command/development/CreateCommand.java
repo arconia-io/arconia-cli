@@ -1,5 +1,9 @@
 package io.arconia.cli.command.development;
 
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.invocation.CommandInvocation;
 import org.aesh.command.option.CompletionFallback;
@@ -11,6 +15,8 @@ import io.arconia.cli.artifact.ArtifactRegistry;
 import io.arconia.cli.command.BaseCommand;
 import io.arconia.cli.command.options.RegistryOptions;
 import io.arconia.cli.core.CliConsole;
+import io.arconia.cli.core.CliException;
+import io.arconia.cli.core.CliUsageException;
 import io.arconia.cli.project.ProjectCreateArguments;
 import io.arconia.cli.project.ProjectCreator;
 import io.arconia.cli.utils.IoUtils;
@@ -27,12 +33,10 @@ import io.arconia.cli.utils.IoUtils;
 )
 public class CreateCommand extends BaseCommand {
 
-    @Option(name = "name", description = "The name of the project to create")
-    @Nullable
+    @Option(name = "name", required = true, description = "The name of the project to create. It is also the name of the directory created for it")
     public String name;
 
-    @Option(name = "template", description = "The project template to use (e.g. 'ghcr.io/arconia-io/arconia-templates/server-http' or 'server-http')")
-    @Nullable
+    @Option(name = "template", required = true, description = "The project template to use (e.g. 'ghcr.io/arconia-io/arconia-templates/server-http' or 'server-http')")
     public String template;
 
     @Option(name = "group", defaultValue = "com.example", description = "The group ID for the project")
@@ -57,6 +61,18 @@ public class CreateCommand extends BaseCommand {
 
     @Override
     protected void run(CliConsole console, CommandInvocation invocation) throws Exception {
+        try {
+            IoUtils.requireSimpleName(name, "project name");
+        }
+        catch (IllegalArgumentException ex) {
+            throw new CliUsageException(ex.getMessage());
+        }
+
+        Path projectDirectory = IoUtils.getProjectPath(path).resolve(name);
+        if (Files.exists(projectDirectory, LinkOption.NOFOLLOW_LINKS)) {
+            throw new CliException("'%s' already exists. Choose a different name or path.".formatted(projectDirectory));
+        }
+
         var projectCreator = new ProjectCreator(ArtifactRegistry.create(registryOptions), console);
         var arguments = ProjectCreateArguments.builder()
                 .name(name)

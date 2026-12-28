@@ -166,7 +166,7 @@ public final class SkillCollectionCache {
         Path path = cacheFile(collectionName);
         Files.createDirectories(path.getParent());
         String json = JsonParser.toJsonPrettyPrint(collection);
-        Files.writeString(path, json + "\n");
+        IoUtils.writeAtomically(path, json + "\n");
     }
 
     /**

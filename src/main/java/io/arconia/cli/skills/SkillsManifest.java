@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.util.Assert;
 
 import io.arconia.cli.json.JsonParser;
+import io.arconia.cli.utils.IoUtils;
 
 /**
  * The {@code skills.json} intent file declaring which agent skills a project requires.
@@ -208,7 +209,7 @@ public record SkillsManifest(
 
         Path manifestPath = projectRoot.resolve(FILENAME);
         String json = JsonParser.toJsonPrettyPrint(this);
-        Files.writeString(manifestPath, json + "\n");
+        IoUtils.writeAtomically(manifestPath, json + "\n");
     }
 
     /**

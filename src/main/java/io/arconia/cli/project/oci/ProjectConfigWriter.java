@@ -9,6 +9,8 @@ import org.springframework.util.Assert;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 import tools.jackson.dataformat.yaml.YAMLWriteFeature;
 
+import io.arconia.cli.utils.IoUtils;
+
 /**
  * Writes a {@link ProjectConfig} to a YAML file.
  */
@@ -37,7 +39,7 @@ public final class ProjectConfigWriter {
         }
 
         String yaml = yamlMapper.writeValueAsString(config);
-        Files.writeString(configFile, yaml);
+        IoUtils.writeAtomically(configFile, yaml);
     }
 
 }

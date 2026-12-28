@@ -1,7 +1,9 @@
 package io.arconia.cli.artifact;
 
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.stream.Stream;
 
@@ -36,7 +38,12 @@ public final class ArtifactDownloader {
         Assert.notNull(targetParentDirectory, "targetParentDirectory cannot be null");
 
         ContainerRef containerRef = ContainerRef.parse(ociReference);
+        // The name becomes a directory name: it must not point somewhere else.
+        IoUtils.requireSimpleName(artifactName, "name");
         Path targetDirectory = targetParentDirectory.resolve(artifactName);
+        if (Files.exists(targetDirectory, LinkOption.NOFOLLOW_LINKS)) {
+            throw new FileAlreadyExistsException(targetDirectory.toString(), null, "the target already exists");
+        }
 
         Path tempDir = IoUtils.createTempDirectory(targetParentDirectory);
         try {

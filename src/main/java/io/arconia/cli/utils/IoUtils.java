@@ -3,6 +3,7 @@ package io.arconia.cli.utils;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystems;
@@ -18,6 +19,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -386,6 +388,41 @@ public final class IoUtils {
         else {
             throw new IllegalArgumentException(
                 "Refusing to delete '%s': it is neither a symbolic link nor a skill directory".formatted(path));
+        }
+    }
+
+    /**
+     * Writes a file so that it is either fully written or left as it was.
+     * <p>
+     * The content goes to a temporary file in the same directory, which then replaces
+     * the target in a single step. A crash, or another process writing the same file
+     * at the same time, can therefore never leave a truncated file behind.
+     * Parent directories are created as needed.
+     *
+     * @param file the file to write
+     * @param content the content of the file
+     * @throws IOException if the file cannot be written
+     */
+    public static void writeAtomically(Path file, String content) throws IOException {
+        Assert.notNull(file, "file must not be null");
+        Assert.notNull(content, "content must not be null");
+
+        Path target = file.toAbsolutePath().normalize();
+        Path directory = target.getParent();
+        Files.createDirectories(directory);
+
+        Path temporaryFile = directory.resolve(".%s.%s.tmp".formatted(target.getFileName(), UUID.randomUUID()));
+        try {
+            Files.writeString(temporaryFile, content);
+            try {
+                Files.move(temporaryFile, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            }
+            catch (AtomicMoveNotSupportedException ex) {
+                Files.move(temporaryFile, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+        finally {
+            Files.deleteIfExists(temporaryFile);
         }
     }
 

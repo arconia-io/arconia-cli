@@ -8,7 +8,7 @@ arconia create -- Create a new Java project from a template.
 
 [source]
 ----
-arconia create [-h] [--name=<name>] [--template=<template>] [--group=<group>] [--description=<description>] [--package-name=<package-name>] [--path=<path>] [--registry-insecure] [--registry-skip-tls-verify] [--verbose] [--debug]
+arconia create [-h] --name=<name> --template=<template> [--group=<group>] [--description=<description>] [--package-name=<package-name>] [--path=<path>] [--registry-insecure] [--registry-skip-tls-verify] [--verbose] [--debug]
 ----
 
 == OPTIONS
@@ -17,7 +17,7 @@ arconia create [-h] [--name=<name>] [--template=<template>] [--group=<group>] [-
 Display this help and exit
 
 *--name*=<name>::
-The name of the project to create
+The name of the project to create. It is also the name of the directory created for it
 
 *--template*=<template>::
 The project template to use (e.g. 'ghcr.io/arconia-io/arconia-templates/server-http' or 'server-http')

@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.util.Assert;
 
 import io.arconia.cli.json.JsonParser;
+import io.arconia.cli.utils.IoUtils;
 import io.arconia.cli.utils.SystemUtils;
 
 /**
@@ -104,7 +105,7 @@ public record ProjectCatalogRegistry(
         Path path = registryPath();
         Files.createDirectories(path.getParent());
         String json = JsonParser.toJsonPrettyPrint(registry);
-        Files.writeString(path, json + "\n");
+        IoUtils.writeAtomically(path, json + "\n");
     }
 
     public static ProjectCatalogRegistry load() throws IOException {

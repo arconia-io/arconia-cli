@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.util.Assert;
 
 import io.arconia.cli.json.JsonParser;
+import io.arconia.cli.utils.IoUtils;
 
 /**
  * Model for an OCI artifact publish report (defaults to {@code publish-report.json}).
@@ -112,7 +113,7 @@ public record ArtifactPublishReport(
         Assert.notNull(path, "path cannot be null");
 
         String json = JsonParser.toJsonPrettyPrint(this);
-        Files.writeString(path, json + "\n");
+        IoUtils.writeAtomically(path, json + "\n");
     }
 
     /**

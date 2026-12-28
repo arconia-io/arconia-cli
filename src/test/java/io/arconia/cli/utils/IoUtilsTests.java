@@ -522,6 +522,51 @@ class IoUtilsTests {
         assertThat(file).exists();
     }
 
+    // --- writeAtomically ---
+
+    @Test
+    void writeAtomicallyCreatesFileAndParentDirectories() throws IOException {
+        Path file = tempDir.resolve("config/arconia/state.json");
+
+        IoUtils.writeAtomically(file, "{}");
+
+        assertThat(file).hasContent("{}");
+    }
+
+    @Test
+    void writeAtomicallyReplacesExistingContent() throws IOException {
+        Path file = Files.writeString(tempDir.resolve("state.json"), "old content that is longer");
+
+        IoUtils.writeAtomically(file, "new");
+
+        assertThat(file).hasContent("new");
+    }
+
+    @Test
+    void writeAtomicallyLeavesNoTemporaryFileBehind() throws IOException {
+        Path file = tempDir.resolve("state.json");
+
+        IoUtils.writeAtomically(file, "{}");
+        IoUtils.writeAtomically(file, "{\"a\": 1}");
+
+        try (var entries = Files.list(tempDir)) {
+            assertThat(entries.map(path -> path.getFileName().toString())).containsExactly("state.json");
+        }
+    }
+
+    @Test
+    void whenTargetIsDirectoryThenWriteAtomicallyFailsAndCleansUp() throws IOException {
+        Path directory = Files.createDirectory(tempDir.resolve("state.json"));
+        Files.writeString(directory.resolve("keep.txt"), "keep");
+
+        assertThatThrownBy(() -> IoUtils.writeAtomically(directory, "{}")).isInstanceOf(IOException.class);
+
+        assertThat(directory.resolve("keep.txt")).hasContent("keep");
+        try (var entries = Files.list(tempDir)) {
+            assertThat(entries.map(path -> path.getFileName().toString())).containsExactly("state.json");
+        }
+    }
+
     // --- requireSimpleName ---
 
     @Test

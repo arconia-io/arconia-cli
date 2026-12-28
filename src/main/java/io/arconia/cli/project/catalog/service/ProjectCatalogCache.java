@@ -32,7 +32,7 @@ public final class ProjectCatalogCache {
         Path path = resolveCacheFileForCatalog(catalogName);
         Files.createDirectories(path.getParent());
         String json = JsonParser.toJsonPrettyPrint(index);
-        Files.writeString(path, json + "\n");
+        IoUtils.writeAtomically(path, json + "\n");
     }
 
     @Nullable

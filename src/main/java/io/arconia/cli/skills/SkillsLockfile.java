@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.util.Assert;
 
 import io.arconia.cli.json.JsonParser;
+import io.arconia.cli.utils.IoUtils;
 
 /**
  * The {@code skills.lock.json} lock file recording the exact installation state of every
@@ -385,7 +386,7 @@ public record SkillsLockfile(
 
         Path lockfilePath = projectRoot.resolve(FILENAME);
         String json = JsonParser.toJsonPrettyPrint(this);
-        Files.writeString(lockfilePath, json + "\n");
+        IoUtils.writeAtomically(lockfilePath, json + "\n");
     }
 
     /**

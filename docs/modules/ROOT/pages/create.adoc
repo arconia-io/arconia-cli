@@ -31,11 +31,11 @@ The following options are available:
 |===
 |Option |Default |Description
 
-|`--name`
+|`--name` (required)
 |
-|The name of the project to create.
+|The name of the project to create. It is also the name of the directory created for it, so it can only contain letters, digits, `.`, `_` and `-`. The command fails if that directory already exists.
 
-|`--template`
+|`--template` (required)
 |
 |The project template to use (e.g. `ghcr.io/arconia-io/arconia-templates/server-http` or `server-http`).
 
