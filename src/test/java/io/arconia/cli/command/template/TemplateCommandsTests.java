@@ -165,4 +165,21 @@ class TemplateCommandsTests {
         assertThat(directory.resolve("project.yml")).content().contains("name: other");
     }
 
+    @Test
+    void whenAnnotationIsMalformedThenUsageError(@TempDir Path directory, CapturedOutput output) {
+        int exitCode = ArconiaCliRunner.run("template", "push", "--ref", "localhost:1/templates/demo", "--annotation", "not-a-pair",
+                "--path", directory.toString());
+
+        assertThat(exitCode).isEqualTo(2);
+        assertThat(output.getErr()).contains("Invalid annotation format 'not-a-pair'").doesNotContain("Unexpected error");
+    }
+
+    @Test
+    void whenPushWithoutProjectConfigThenErrorWithoutBugReportHint(@TempDir Path directory, CapturedOutput output) {
+        int exitCode = ArconiaCliRunner.run("template", "push", "--ref", "localhost:1/templates/demo", "--path", directory.toString());
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(output.getErr()).contains("project.yml not found in directory").doesNotContain("Unexpected error");
+    }
+
 }

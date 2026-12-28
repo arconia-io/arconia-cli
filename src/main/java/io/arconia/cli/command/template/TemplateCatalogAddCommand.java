@@ -13,7 +13,6 @@ import io.arconia.cli.command.BaseCommand;
 import io.arconia.cli.command.options.RegistryOptions;
 import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
-import io.arconia.cli.core.CliUsageException;
 import io.arconia.cli.project.catalog.service.ProjectCatalogService;
 import io.arconia.cli.utils.IoUtils;
 
@@ -39,12 +38,7 @@ public class TemplateCatalogAddCommand extends BaseCommand {
 
     @Override
     protected void run(CliConsole console, CommandInvocation invocation) {
-        try {
-            IoUtils.requireSimpleName(catalogName, "catalog name");
-        }
-        catch (IllegalArgumentException ex) {
-            throw new CliUsageException(ex.getMessage());
-        }
+        checkUsage(() -> IoUtils.requireSimpleName(catalogName, "catalog name"));
 
         try {
             var catalogService = new ProjectCatalogService(ArtifactRegistry.create(registryOptions), console);

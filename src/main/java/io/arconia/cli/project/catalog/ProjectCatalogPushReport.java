@@ -100,8 +100,7 @@ public record ProjectCatalogPushReport(
     public static ProjectCatalogPushReport load(Path path) throws IOException {
         Assert.notNull(path, "path cannot be null");
 
-        String json = Files.readString(path);
-        return JsonParser.fromJson(json, ProjectCatalogPushReport.class);
+        return JsonParser.fromJsonFile(path, ProjectCatalogPushReport.class);
     }
 
     public static Builder builder() {

@@ -216,8 +216,7 @@ public record SkillCollectionRegistry(
             return empty();
         }
 
-        String json = Files.readString(path);
-        return JsonParser.fromJson(json, SkillCollectionRegistry.class);
+        return JsonParser.fromJsonFile(path, SkillCollectionRegistry.class);
     }
 
     /**

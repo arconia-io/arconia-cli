@@ -155,6 +155,18 @@ class BaseCommandTests {
         assertThat(output.getOut()).contains("Usage: test group").contains("greet").doesNotContain("\u001B[");
     }
 
+    @Test
+    void whenInvalidValueThenErrorWithoutBugReportHint(CapturedOutput output) {
+        int exitCode = run("fail", "--invalid-value");
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(output.getErr())
+                .contains("Error: Invalid reference 'not a reference'")
+                .contains("Run the command again with --verbose for more details.")
+                .doesNotContain("Unexpected error")
+                .doesNotContain(BaseCommand.ISSUES_URL);
+    }
+
     private static int run(String... args) {
         return AeshRuntimeRunner.builder().command(RootCommand.class).args(args).execute().getExitCode();
     }
@@ -192,8 +204,14 @@ class BaseCommandTests {
         @org.aesh.command.option.Option(name = "registry-status")
         public Integer registryStatus;
 
+        @org.aesh.command.option.Option(name = "invalid-value", hasValue = false)
+        public boolean invalidValue;
+
         @Override
         protected void run(CliConsole console, CommandInvocation invocation) {
+            if (invalidValue) {
+                throw new IllegalArgumentException("Invalid reference 'not a reference'");
+            }
             if (registryStatus != null) {
                 throw new land.oras.exception.OrasException(registryStatus, "Response code: " + registryStatus);
             }
@@ -201,7 +219,7 @@ class BaseCommandTests {
                 throw new CliUsageException("Wrong combination of options");
             }
             if (unexpected) {
-                throw new IllegalArgumentException("boom");
+                throw new IllegalStateException("boom");
             }
             if (withCause) {
                 throw new CliException("Something went wrong", new IllegalStateException("the cause"));

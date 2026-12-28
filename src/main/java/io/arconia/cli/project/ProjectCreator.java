@@ -127,7 +127,9 @@ public final class ProjectCreator {
                 }
             }
         }
-        return templateName;
+
+        throw new CliException("Template '%s' not found in the registered catalogs. Run 'arconia template list' to see the available templates, or use a full OCI reference."
+                .formatted(templateName));
     }
 
 }

@@ -23,10 +23,13 @@ public abstract class BaseUpdateCommand extends BaseCommand {
 
     @Override
     protected void run(CliConsole console, CommandInvocation invocation) {
+        // Check the values given to the command before looking at the project.
+        String recipeName = checkUsage(this::recipeName);
+
         var openRewriteRunner = new OpenRewriteRunner(console, passthroughOptions.getParams());
         var updateArguments = UpdateArguments.builder()
             .dryRun(dryRun)
-            .rewriteRecipeName(recipeName())
+            .rewriteRecipeName(recipeName)
             .rewriteRecipeLibrary(recipeLibrary())
             .build();
         openRewriteRunner.update(updateArguments);

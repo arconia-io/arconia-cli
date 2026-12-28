@@ -52,6 +52,13 @@ public class DockerfileRunner implements ImageToolRunner {
     public void build(String imageName, @Nullable String dockerfile) {
         Assert.hasText(imageName, "imageName cannot be null");
 
+        // Check what the image build needs before spending time building the application.
+        if (getImageToolExecutable() == null) {
+            throw new CliException("Cannot find '%s' on the PATH. Install it, or choose another runtime with --oci-runtime."
+                    .formatted(ociRuntime.getExecutableName()));
+        }
+        var dockerfilePath = getDockerfilePath(dockerfile);
+
         console.info("Building application...");
         console.newLine();
         buildToolRunner.build(BuildArguments.builder().skipTests(true).build());
@@ -62,7 +69,6 @@ public class DockerfileRunner implements ImageToolRunner {
 
         console.info("Building container image...");
         console.newLine();
-        var dockerfilePath = getDockerfilePath(dockerfile);
         var command = constructImageCommand("build", imageName, dockerfilePath);
         call(command);
     }
@@ -73,6 +79,7 @@ public class DockerfileRunner implements ImageToolRunner {
     }
 
     @Override
+    @Nullable
     public File getImageToolExecutable() {
         return IoUtils.getExecutable(ociRuntime.getExecutableName());
     }

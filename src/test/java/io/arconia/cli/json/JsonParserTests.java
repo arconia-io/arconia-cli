@@ -1,8 +1,17 @@
 package io.arconia.cli.json;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import io.arconia.cli.core.CliException;
+
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Unit tests for {@link JsonParser}.
@@ -68,6 +77,31 @@ class JsonParserTests {
         Person original = new Person("John", "Doe");
         Person roundTripped = JsonParser.fromJson(JsonParser.toJson(original), Person.class);
         assertThat(roundTripped).isEqualTo(original);
+    }
+
+    @Test
+    void fromJsonFileParsesValidFile(@TempDir Path directory) throws IOException {
+        Path file = Files.writeString(directory.resolve("data.json"), "{\"name\": \"demo\"}");
+
+        assertThat(JsonParser.fromJsonFile(file, java.util.Map.class)).containsEntry("name", "demo");
+    }
+
+    @Test
+    void whenFileIsNotValidJsonThenErrorNamesTheFile(@TempDir Path directory) throws IOException {
+        Path file = Files.writeString(directory.resolve("data.json"), "{ broken");
+
+        assertThatThrownBy(() -> JsonParser.fromJsonFile(file, java.util.Map.class))
+                .isInstanceOf(CliException.class)
+                .hasMessageContaining("data.json' is not valid")
+                .hasCauseInstanceOf(tools.jackson.core.JacksonException.class);
+    }
+
+    @Test
+    void whenFileDoesNotExistThenErrorSaysSo(@TempDir Path directory) {
+        assertThatThrownBy(() -> JsonParser.fromJsonFile(directory.resolve("missing.json"), java.util.Map.class))
+                .isInstanceOf(CliException.class)
+                .hasMessageContaining("File not found")
+                .hasMessageContaining("missing.json");
     }
 
 }

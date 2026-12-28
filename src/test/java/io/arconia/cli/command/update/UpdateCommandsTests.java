@@ -122,4 +122,25 @@ class UpdateCommandsTests {
         assertThat(output.getErr()).contains("--to-version").contains("Usage: arconia update gradle");
     }
 
+    @Test
+    void whenToVersionIsMissingThenUsageError(CapturedOutput output) {
+        for (String command : new String[] { "framework", "spring-ai", "spring-boot" }) {
+            int exitCode = ArconiaCliRunner.run("update", command);
+
+            assertThat(exitCode).as(command).isEqualTo(2);
+        }
+        assertThat(output.getErr()).contains("--to-version is required").doesNotContain("Unexpected error");
+    }
+
+    @Test
+    void whenToVersionIsMalformedThenUsageError(CapturedOutput output) {
+        int exitCode = ArconiaCliRunner.run("update", "spring-boot", "--to-version", "v4.1-M3");
+
+        assertThat(exitCode).isEqualTo(2);
+        assertThat(output.getErr())
+                .contains("Invalid Spring Boot version 'v4.1-M3'. Expected <major>.<minor>")
+                .contains("Try 'arconia update spring-boot --help' for more information.")
+                .doesNotContain("Unexpected error");
+    }
+
 }

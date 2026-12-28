@@ -195,4 +195,12 @@ class BuildToolCommandsTests {
         return Files.readString(projectDir.resolve("arguments.txt")).strip();
     }
 
+    @Test
+    void whenUpdateToPatchVersionThenRecipeForItsMinorVersionIsRun() throws IOException {
+        int exitCode = ArconiaCliRunner.run("update", "spring-boot", "--to-version", "4.1.2");
+
+        assertThat(exitCode).isZero();
+        assertThat(gradleArguments()).contains("-DactiveRecipe=io.arconia.rewrite.spring.boot4.UpgradeSpringBoot_4_1 ");
+    }
+
 }

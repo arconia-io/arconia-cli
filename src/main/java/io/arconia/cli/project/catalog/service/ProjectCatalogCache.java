@@ -44,8 +44,7 @@ public final class ProjectCatalogCache {
             return null;
         }
 
-        String json = Files.readString(path);
-        return JsonParser.fromJson(json, Index.class);
+        return JsonParser.fromJsonFile(path, Index.class);
     }
 
     public static void delete(String catalogName) throws IOException {

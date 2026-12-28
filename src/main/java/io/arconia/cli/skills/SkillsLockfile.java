@@ -371,8 +371,7 @@ public record SkillsLockfile(
             return builder().build();
         }
 
-        String json = Files.readString(lockfilePath);
-        return JsonParser.fromJson(json, SkillsLockfile.class);
+        return JsonParser.fromJsonFile(lockfilePath, SkillsLockfile.class);
     }
 
     /**

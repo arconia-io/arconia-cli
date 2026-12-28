@@ -307,7 +307,7 @@ public final class SkillCollectionService {
 
         if (entry == null) {
             throw new IllegalArgumentException(
-                "No collection named '%s' is registered. Use 'collection add' to register one.".formatted(collectionName));
+                "No collection named '%s' is registered. Run 'arconia skills collection add' to register it.".formatted(collectionName));
         }
 
         // Try the cache first
@@ -481,7 +481,7 @@ public final class SkillCollectionService {
             SkillCollectionRegistry.CollectionEntry entry = collectionRegistry.findCollection(collectionAlias);
             if (entry == null) {
                 throw new IllegalArgumentException(
-                    "No collection named '%s' is registered. Use 'collection add' first.".formatted(collectionAlias));
+                    "No collection named '%s' is registered. Run 'arconia skills collection add' to register it.".formatted(collectionAlias));
             }
             toSearch = List.of(entry);
         }
@@ -489,7 +489,7 @@ public final class SkillCollectionService {
             toSearch = collectionRegistry.collections();
             if (toSearch.isEmpty()) {
                 throw new IllegalArgumentException(
-                    "No collections registered. Use 'collection add' to register one, or use --ref for direct OCI references.");
+                    "No collections registered. Run 'arconia skills collection add' to register one, or use --ref for a direct OCI reference.");
             }
         }
 
@@ -508,7 +508,7 @@ public final class SkillCollectionService {
 
         if (matches.isEmpty()) {
             throw new IllegalArgumentException(
-                "Skill '%s' not found in any registered collection. Use 'collection list' to browse available skills.".formatted(skillName));
+                "Skill '%s' not found in any registered collection. Run 'arconia skills collection list' to see the available skills.".formatted(skillName));
         }
 
         if (matches.size() > 1 && (collectionAlias == null || collectionAlias.isBlank())) {

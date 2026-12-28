@@ -42,9 +42,9 @@ The following options are available:
 |`false`
 |Preview the changes that would be made without modifying any files. Recommended before applying the update.
 
-|`--to-version`
-|`-`
-|Spring AI target version to upgrade to.
+|`--to-version` (required)
+|
+|Spring AI target version to upgrade to, as `<major>.<minor>` (for example `4.1`). A patch version or qualifier, as in `4.1.2` or `4.1.0-M3`, is accepted and ignored: updates are defined per minor version.
 
 |`--verbose`
 |`false`

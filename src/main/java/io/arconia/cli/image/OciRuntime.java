@@ -1,5 +1,6 @@
 package io.arconia.cli.image;
 
+import io.arconia.cli.core.CliException;
 import io.arconia.cli.utils.IoUtils;
 
 /**
@@ -32,7 +33,7 @@ public enum OciRuntime {
         if (IoUtils.getExecutable(DOCKER.executableName) != null) {
             return DOCKER;
         }
-        throw new IllegalStateException("No supported OCI runtime found. Please install Podman or Docker.");
+        throw new CliException("No container runtime found. Install Podman or Docker, and make sure it is on the PATH.");
     }
 
 }

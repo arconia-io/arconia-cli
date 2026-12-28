@@ -16,7 +16,6 @@ import io.arconia.cli.command.BaseCommand;
 import io.arconia.cli.command.options.RegistryOptions;
 import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
-import io.arconia.cli.core.CliUsageException;
 import io.arconia.cli.project.ProjectCreateArguments;
 import io.arconia.cli.project.ProjectCreator;
 import io.arconia.cli.utils.IoUtils;
@@ -61,12 +60,7 @@ public class CreateCommand extends BaseCommand {
 
     @Override
     protected void run(CliConsole console, CommandInvocation invocation) throws Exception {
-        try {
-            IoUtils.requireSimpleName(name, "project name");
-        }
-        catch (IllegalArgumentException ex) {
-            throw new CliUsageException(ex.getMessage());
-        }
+        checkUsage(() -> IoUtils.requireSimpleName(name, "project name"));
 
         Path projectDirectory = IoUtils.getProjectPath(path).resolve(name);
         if (Files.exists(projectDirectory, LinkOption.NOFOLLOW_LINKS)) {

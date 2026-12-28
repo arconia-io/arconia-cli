@@ -81,7 +81,7 @@ public class TemplatePushCommand extends BaseCommand {
             projectPublisher.publish(ProjectPushArguments.builder()
                     .ref(ref)
                     .tag(tag)
-                    .annotations(ArtifactAnnotations.parseAnnotations(annotations))
+                    .annotations(checkUsage(() -> ArtifactAnnotations.parseAnnotations(annotations)))
                     .projectPath(projectPath)
                     .reportFileName(reportFileName)
                     .build());
@@ -90,7 +90,7 @@ public class TemplatePushCommand extends BaseCommand {
             projectPublisher.publish(ProjectBatchPushArguments.builder()
                     .baseRef(baseRef)
                     .tag(tag)
-                    .annotations(ArtifactAnnotations.parseAnnotations(annotations))
+                    .annotations(checkUsage(() -> ArtifactAnnotations.parseAnnotations(annotations)))
                     .projectPath(projectPath)
                     .reportFileName(reportFileName)
                     .build());

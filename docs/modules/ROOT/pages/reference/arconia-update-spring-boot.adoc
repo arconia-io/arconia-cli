@@ -8,7 +8,7 @@ arconia update spring-boot -- Update a Java project to a new Spring Boot version
 
 [source]
 ----
-arconia update spring-boot [-h] [--to-version=<to-version>] [--dry-run] [--verbose] [--debug] [<param>]
+arconia update spring-boot [-h] --to-version=<to-version> [--dry-run] [--verbose] [--debug] [<param>]
 ----
 
 == OPTIONS
@@ -17,7 +17,7 @@ arconia update spring-boot [-h] [--to-version=<to-version>] [--dry-run] [--verbo
 Display this help and exit
 
 *--to-version*=<to-version>::
-Spring Boot target version
+Spring Boot target version, as <major>.<minor> (e.g. 4.1). A patch version or qualifier is ignored
 
 *--dry-run*::
 Show what would change without modifying the project

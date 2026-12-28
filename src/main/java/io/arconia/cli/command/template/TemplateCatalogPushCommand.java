@@ -82,7 +82,7 @@ public class TemplateCatalogPushCommand extends BaseCommand {
                 .tag(tag)
                 .name(name)
                 .description(description)
-                .annotations(ArtifactAnnotations.parseAnnotations(annotations))
+                .annotations(checkUsage(() -> ArtifactAnnotations.parseAnnotations(annotations)))
                 .fromReport(fromReport)
                 .projects(projectRefs)
                 .reportFileName(reportFileName)

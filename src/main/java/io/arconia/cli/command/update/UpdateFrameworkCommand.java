@@ -3,7 +3,6 @@ package io.arconia.cli.command.update;
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.option.CompletionFallback;
 import org.aesh.command.option.Option;
-import org.jspecify.annotations.Nullable;
 
 import io.arconia.cli.openrewrite.recipes.ArconiaRecipe;
 
@@ -17,8 +16,8 @@ import io.arconia.cli.openrewrite.recipes.ArconiaRecipe;
 )
 public class UpdateFrameworkCommand extends BaseUpdateCommand {
 
-    @Option(name = "to-version", completeFallback = CompletionFallback.NONE, description = "Arconia target version")
-    @Nullable
+    @Option(name = "to-version", required = true, completeFallback = CompletionFallback.NONE,
+            description = "Arconia target version, as <major>.<minor> (e.g. 4.1). A patch version or qualifier is ignored")
     public String toVersion;
 
     @Override

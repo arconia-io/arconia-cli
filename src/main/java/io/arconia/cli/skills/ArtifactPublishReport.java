@@ -126,8 +126,7 @@ public record ArtifactPublishReport(
     public static ArtifactPublishReport load(Path path) throws IOException {
         Assert.notNull(path, "path cannot be null");
 
-        String json = Files.readString(path);
-        return JsonParser.fromJson(json, ArtifactPublishReport.class);
+        return JsonParser.fromJsonFile(path, ArtifactPublishReport.class);
     }
 
 }

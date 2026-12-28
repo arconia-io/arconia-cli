@@ -1,6 +1,7 @@
 package io.arconia.cli.command;
 
 import java.util.ArrayDeque;
+import java.util.function.Supplier;
 
 import land.oras.exception.OrasException;
 import org.aesh.command.Command;
@@ -62,6 +63,12 @@ public abstract class BaseCommand implements Command<CommandInvocation> {
             reportDetails(console, ex);
             return CommandResult.FAILURE;
         }
+        catch (IllegalArgumentException ex) {
+            // Invalid input detected by the application logic (e.g. a malformed reference or file).
+            console.error(ex.getMessage() != null ? ex.getMessage() : "The command received an invalid value");
+            reportDetails(console, ex);
+            return CommandResult.FAILURE;
+        }
         catch (Exception ex) {
             console.error("Unexpected error: %s".formatted(ex.getMessage() != null ? ex.getMessage() : ex.getClass().getName()));
             reportDetails(console, ex);
@@ -77,6 +84,22 @@ public abstract class BaseCommand implements Command<CommandInvocation> {
      * @param invocation the Aesh invocation of the command
      */
     protected abstract void run(CliConsole console, CommandInvocation invocation) throws Exception;
+
+    /**
+     * Runs a check on the values given to the command, reporting a failure as a usage error.
+     *
+     * @param check the check, which fails with an {@link IllegalArgumentException} when a value is not valid
+     * @return the result of the check
+     * @throws CliUsageException if the check fails
+     */
+    protected static <T> T checkUsage(Supplier<T> check) {
+        try {
+            return check.get();
+        }
+        catch (IllegalArgumentException ex) {
+            throw new CliUsageException(ex.getMessage());
+        }
+    }
 
     /**
      * Asks the user to confirm an action.

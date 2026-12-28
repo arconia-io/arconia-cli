@@ -8,7 +8,7 @@ arconia update framework -- Update a Java project to a new Arconia Framework ver
 
 [source]
 ----
-arconia update framework [-h] [--to-version=<to-version>] [--dry-run] [--verbose] [--debug] [<param>]
+arconia update framework [-h] --to-version=<to-version> [--dry-run] [--verbose] [--debug] [<param>]
 ----
 
 == OPTIONS
@@ -17,7 +17,7 @@ arconia update framework [-h] [--to-version=<to-version>] [--dry-run] [--verbose
 Display this help and exit
 
 *--to-version*=<to-version>::
-Arconia target version
+Arconia target version, as <major>.<minor> (e.g. 4.1). A patch version or qualifier is ignored
 
 *--dry-run*::
 Show what would change without modifying the project

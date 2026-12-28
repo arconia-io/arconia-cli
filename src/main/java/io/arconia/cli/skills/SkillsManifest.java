@@ -194,8 +194,7 @@ public record SkillsManifest(
             return builder().build();
         }
 
-        String json = Files.readString(manifestPath);
-        return JsonParser.fromJson(json, SkillsManifest.class);
+        return JsonParser.fromJsonFile(manifestPath, SkillsManifest.class);
     }
 
     /**

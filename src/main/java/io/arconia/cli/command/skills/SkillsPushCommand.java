@@ -76,7 +76,7 @@ public class SkillsPushCommand extends BaseCommand {
     protected void run(CliConsole console, CommandInvocation invocation) {
         try {
             Path basePath = Path.of(skillPath).toAbsolutePath();
-            Map<String, String> extraAnnotations = ArtifactAnnotations.parseAnnotations(annotations);
+            Map<String, String> extraAnnotations = checkUsage(() -> ArtifactAnnotations.parseAnnotations(annotations));
             var batchPublisher = new SkillBatchPublisher(new SkillPublisher(ArtifactRegistry.create(registryOptions)));
 
             if (pushAll) {

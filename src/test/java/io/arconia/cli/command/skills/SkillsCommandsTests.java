@@ -346,6 +346,19 @@ class SkillsCommandsTests {
         assertThat(projectDir.resolve(".agents/skills/pull-request")).doesNotExist();
     }
 
+    @Test
+    void whenLockfileIsCorruptThenErrorNamesTheFile(@TempDir Path projectDir, CapturedOutput output) throws IOException {
+        Files.writeString(projectDir.resolve("skills.lock.json"), "{ broken");
+
+        int exitCode = ArconiaCliRunner.run("skills", "list", "--path", projectDir.toString());
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(output.getErr())
+                .contains("skills.lock.json' is not valid")
+                .doesNotContain("Unexpected error")
+                .doesNotContain("please report it");
+    }
+
     private static void installSkill(Path projectDir) throws IOException {
         Path skillDirectory = Files.createDirectories(projectDir.resolve(".agents/skills/pull-request"));
         Files.writeString(skillDirectory.resolve("SKILL.md"), "# Pull request");

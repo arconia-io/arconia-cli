@@ -124,8 +124,7 @@ public record ProjectPushReport(
     public static ProjectPushReport load(Path path) throws IOException {
         Assert.notNull(path, "path cannot be null");
 
-        String json = Files.readString(path);
-        return JsonParser.fromJson(json, ProjectPushReport.class);
+        return JsonParser.fromJsonFile(path, ProjectPushReport.class);
     }
 
     public static Builder builder() {

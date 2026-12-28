@@ -114,8 +114,7 @@ public record ProjectCatalogRegistry(
             return ProjectCatalogRegistry.builder().build();
         }
 
-        String json = Files.readString(path);
-        return JsonParser.fromJson(json, ProjectCatalogRegistry.class);
+        return JsonParser.fromJsonFile(path, ProjectCatalogRegistry.class);
     }
 
     public static void addCatalog(CatalogEntry entry) throws IOException {

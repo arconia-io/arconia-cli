@@ -148,8 +148,7 @@ public final class SkillCollectionCache {
             return null;
         }
 
-        String json = Files.readString(path);
-        return JsonParser.fromJson(json, CachedCollection.class);
+        return JsonParser.fromJsonFile(path, CachedCollection.class);
     }
 
     /**

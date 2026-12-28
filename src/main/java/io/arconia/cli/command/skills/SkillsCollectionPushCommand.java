@@ -94,7 +94,7 @@ public class SkillsCollectionPushCommand extends BaseCommand {
         console.newLine();
 
         try {
-            Map<String, String> extraAnnotations = new LinkedHashMap<>(ArtifactAnnotations.parseAnnotations(annotations));
+            Map<String, String> extraAnnotations = new LinkedHashMap<>(checkUsage(() -> ArtifactAnnotations.parseAnnotations(annotations)));
             if (StringUtils.hasText(collectionDescription)) {
                 extraAnnotations.put(ArtifactAnnotations.OCI_DESCRIPTION, collectionDescription);
             }

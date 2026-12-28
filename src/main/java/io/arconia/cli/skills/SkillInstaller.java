@@ -102,14 +102,7 @@ public final class SkillInstaller {
 
         // 1. Resolve the manifest to get the digest
         ContainerRef containerRef = skillRef.toContainerRef();
-        Manifest manifest;
-        try {
-            manifest = registry.getManifest(containerRef);
-        }
-        catch (Exception e) {
-            throw new IOException("Cannot resolve skill artifact '%s'. Verify the reference and tag exist in the registry.".formatted(
-                skillRef.fullTagReference()), e);
-        }
+        Manifest manifest = registry.getManifest(containerRef);
         String digest = manifest.getDigest();
         SkillRef resolvedRef = skillRef.mutate().digest(digest).build();
 
