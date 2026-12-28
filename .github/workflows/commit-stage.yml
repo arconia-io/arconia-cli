@@ -51,7 +51,7 @@ jobs:
           name: devenv
 
       - name: Install devenv
-        run: nix profile add nixpkgs#devenv
+        run: nix profile add --accept-flake-config github:cachix/devenv/v2.4.0
 
       - name: Build devenv shell
         run: devenv test
@@ -128,7 +128,7 @@ jobs:
           name: devenv
 
       - name: Install devenv
-        run: nix profile add nixpkgs#devenv
+        run: nix profile add --accept-flake-config github:cachix/devenv/v2.4.0
 
       - name: Build devenv shell
         run: devenv test
