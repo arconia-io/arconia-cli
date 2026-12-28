@@ -4,7 +4,7 @@ import org.aesh.command.CommandDefinition;
 import org.aesh.command.option.CompletionFallback;
 import org.aesh.command.option.Option;
 
-import io.arconia.cli.openrewrite.recipes.SpringAiRecipe;
+import io.arconia.cli.openrewrite.recipes.UpdateRecipe;
 
 /**
  * Updates a Java project to a new Spring AI version.
@@ -21,13 +21,13 @@ public class UpdateSpringAiCommand extends BaseUpdateCommand {
     public String toVersion;
 
     @Override
-    protected String recipeName() {
-        return SpringAiRecipe.computeRecipeLibrary(toVersion);
+    protected UpdateRecipe recipe() {
+        return UpdateRecipe.SPRING_AI;
     }
 
     @Override
-    protected String recipeLibrary() {
-        return SpringAiRecipe.RECIPE_LIBRARY;
+    protected String targetVersion() {
+        return toVersion;
     }
 
 }

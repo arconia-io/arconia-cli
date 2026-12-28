@@ -63,7 +63,7 @@ class MavenBuildToolCommandsTests {
         int exitCode = ArconiaCliRunner.run("build", "--clean", "--skip-tests", "--offline");
 
         assertThat(exitCode).isZero();
-        assertThat(mavenArguments()).startsWith("clean package").contains("-DskipTests").contains("--offline");
+        assertThat(mavenArguments()).isEqualTo("clean package -DskipTests --offline");
     }
 
     @Test
@@ -133,6 +133,35 @@ class MavenBuildToolCommandsTests {
 
         assertThat(exitCode).isZero();
         assertThat(mavenArguments()).contains("dryRun").contains("-Drewrite.activeRecipes=");
+    }
+
+    @Test
+    void updateMavenUsesPinnedOpenRewriteLibrary() throws IOException {
+        ArconiaCliRunner.run("update", "maven");
+
+        assertThat(mavenArguments())
+                .contains("org.openrewrite:rewrite-maven:8.")
+                .doesNotContain("org.openrewrite:rewrite-maven:LATEST");
+    }
+
+    @Test
+    void updateSpringBootResolvesTheSameLibrariesAsRewriteRun() throws IOException {
+        ArconiaCliRunner.run("update", "spring-boot", "--to-version", "4.1");
+
+        assertThat(mavenArguments())
+                .contains("-Drewrite.activeRecipes=io.arconia.rewrite.spring.boot4.UpgradeSpringBoot_4_1")
+                .contains("io.arconia.migrations:rewrite-spring:LATEST")
+                .contains("org.openrewrite:rewrite-java:8.");
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void whenUpdatingGradleInMavenProjectThenFail(CapturedOutput output) {
+        int exitCode = ArconiaCliRunner.run("update", "gradle");
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(output.getErr()).contains("This project uses Maven: there is no Gradle to update.");
+        assertThat(projectDir.resolve("arguments.txt")).doesNotExist();
     }
 
     @Test

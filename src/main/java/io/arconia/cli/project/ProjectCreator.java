@@ -13,7 +13,7 @@ import land.oras.Registry;
 import io.arconia.cli.artifact.ArtifactDownloader;
 import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
-import io.arconia.cli.openrewrite.OpenRewriteRunner;
+import io.arconia.cli.build.BuildToolRunner;
 import io.arconia.cli.openrewrite.RewriteArguments;
 import io.arconia.cli.project.catalog.service.ProjectCatalogCache;
 import io.arconia.cli.project.catalog.service.ProjectCatalogRegistry;
@@ -73,8 +73,8 @@ public final class ProjectCreator {
                     .replace("${{packageName}}", arguments.packageName());
             Files.writeString(recipeTemplate, content);
 
-            OpenRewriteRunner openRewriteRunner = new OpenRewriteRunner(projectDirectory, console, List.of());
-            openRewriteRunner.rewriteRun(RewriteArguments.builder()
+            BuildToolRunner buildToolRunner = BuildToolRunner.create(projectDirectory, console, List.of());
+            buildToolRunner.rewriteRun(RewriteArguments.builder()
                     .rewriteRecipeName("io.arconia.rewrite.CustomizeProjectTemplate")
                     .rewriteConfigFile(recipeTemplate)
                     .build());

@@ -2,7 +2,7 @@ package io.arconia.cli.command.update;
 
 import org.aesh.command.CommandDefinition;
 
-import io.arconia.cli.openrewrite.recipes.MavenRecipe;
+import io.arconia.cli.openrewrite.recipes.UpdateRecipe;
 
 /**
  * Updates a Java project to the latest Maven version.
@@ -15,13 +15,8 @@ import io.arconia.cli.openrewrite.recipes.MavenRecipe;
 public class UpdateMavenCommand extends BaseUpdateCommand {
 
     @Override
-    protected String recipeName() {
-        return MavenRecipe.RECIPE_NAME;
-    }
-
-    @Override
-    protected String recipeLibrary() {
-        return MavenRecipe.RECIPE_LIBRARY;
+    protected UpdateRecipe recipe() {
+        return UpdateRecipe.MAVEN;
     }
 
 }

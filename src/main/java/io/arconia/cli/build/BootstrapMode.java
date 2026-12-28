@@ -1,15 +1,13 @@
 package io.arconia.cli.build;
 
+/**
+ * The mode an application is bootstrapped in, passed to it through an environment variable.
+ */
 public enum BootstrapMode {
 
     DEV,
-    TEST,
-    PROD;
+    TEST;
 
-    /**
-     * The environment variable key used to configure the bootstrap mode
-     * for a Spring Boot application using Arconia.
-     */
     public static final String ENV_VAR_KEY = "ARCONIA_BOOTSTRAP_MODE";
 
 }

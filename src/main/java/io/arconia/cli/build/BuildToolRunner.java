@@ -10,89 +10,45 @@ import org.springframework.util.Assert;
 
 import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
-import io.arconia.cli.core.ProcessExecutionRequest;
 import io.arconia.cli.core.ProcessExecutor;
 import io.arconia.cli.openrewrite.RewriteArguments;
-import io.arconia.cli.openrewrite.UpdateArguments;
 import io.arconia.cli.utils.IoUtils;
 
 /**
- * Interface for running build tools (e.g., Gradle, Maven) with common operations
- * for application development, refactoring, and publishing.
+ * Runs the build tool of a project to build, test, run and refactor it.
  */
-public interface BuildToolRunner {
+public abstract sealed class BuildToolRunner permits GradleRunner, MavenRunner {
 
-    default void call(List<String> command) {
-        call(command, Map.of());
+    protected final CliConsole console;
+    protected final List<String> additionalParameters;
+    protected final Path projectPath;
+
+    protected BuildToolRunner(CliConsole console, List<String> additionalParameters, Path projectPath) {
+        Assert.notNull(console, "console cannot be null");
+        Assert.notNull(additionalParameters, "additionalParameters cannot be null");
+        Assert.notNull(projectPath, "projectPath cannot be null");
+        this.console = console;
+        this.additionalParameters = List.copyOf(additionalParameters);
+        this.projectPath = projectPath;
     }
 
-    default void call(List<String> command, Map<String, String> environmentVariables) {
-        Assert.notEmpty(command, "command cannot be null or empty");
-        Assert.notNull(environmentVariables, "environmentVariables cannot be null");
-        int exitCode = ProcessExecutor.execute(ProcessExecutionRequest.builder()
-                        .command(command)
-                        .targetDirectory(getProjectPath().toFile())
-                        .environmentVariables(environmentVariables)
-                        .console(getConsole())
-                        .build());
-        if (exitCode != 0) {
-            throw new CliException("Build process failed with exit code %d".formatted(exitCode));
-        }
-    }
-
-    void build(BuildArguments buildArguments);
-
-    void test(BuildArguments buildArguments);
-
-    void dev(BuildArguments buildArguments);
-
-    void imageBuild(BuildArguments buildArguments);
-
-    void rewriteRun(RewriteArguments rewriteArguments);
-
-    void rewriteDiscover();
-
-    void update(UpdateArguments updateArguments);
-
-    BuildTool getBuildTool();
-
-    Path getProjectPath();
-
-    @Nullable
-    File getBuildToolWrapper();
-
-    @Nullable
-    File getBuildToolExecutable();
-
-    default String getBuildToolMainCommand() {
-        File wrapper = getBuildToolWrapper();
-        if (wrapper != null && wrapper.isFile()) {
-            getConsole().verbose("Wrapper: %s".formatted(wrapper.getAbsolutePath()));
-            return wrapper.getAbsolutePath();
-        }
-
-        File executable = getBuildToolExecutable();
-        if (executable != null && executable.isFile()) {
-            getConsole().verbose("Executable: %s".formatted(executable.getAbsolutePath()));
-            return executable.getAbsolutePath();
-        }
-
-        throw new CliException("Cannot find any wrapper or executable to run the detected build tool: %s".formatted(getBuildTool()));
-    }
-
-    CliConsole getConsole();
-
-    static BuildToolRunner create(CliConsole console, List<String> additionalParameters) {
+    /**
+     * Creates the runner for the build tool of the project in the current working directory.
+     */
+    public static BuildToolRunner create(CliConsole console, List<String> additionalParameters) {
         return create(IoUtils.getProjectPath(), console, additionalParameters);
     }
 
-    static BuildToolRunner create(Path projectPath, CliConsole console, List<String> additionalParameters) {
+    /**
+     * Creates the runner for the build tool of the project in the given directory.
+     *
+     * @param additionalParameters parameters passed as they are to the build tool, after the ones set by the CLI
+     */
+    public static BuildToolRunner create(Path projectPath, CliConsole console, List<String> additionalParameters) {
         Assert.notNull(projectPath, "projectPath cannot be null");
         Assert.notNull(console, "console cannot be null");
-        Assert.notNull(additionalParameters, "additionalParameters cannot be null");
 
-        var buildTool = BuildTool.detectFromProjectPath(projectPath);
-
+        BuildTool buildTool = BuildTool.detectFromProjectPath(projectPath);
         if (buildTool == null) {
             throw new CliException("Cannot detect the build tool used for the project at %s".formatted(projectPath));
         }
@@ -101,9 +57,75 @@ public interface BuildToolRunner {
         console.verbose("Build tool: %s".formatted(buildTool));
 
         return switch (buildTool) {
-            case GRADLE, GRADLE_KOTLIN -> new GradleRunner(console, additionalParameters, projectPath, buildTool);
+            case GRADLE -> new GradleRunner(console, additionalParameters, projectPath);
             case MAVEN -> new MavenRunner(console, additionalParameters, projectPath);
         };
+    }
+
+    public abstract BuildTool getBuildTool();
+
+    public abstract void build(BuildArguments buildArguments);
+
+    public abstract void test(BuildArguments buildArguments);
+
+    public abstract void dev(BuildArguments buildArguments);
+
+    public abstract void imageBuild(BuildArguments buildArguments);
+
+    /**
+     * Runs an OpenRewrite recipe on the project.
+     */
+    public abstract void rewriteRun(RewriteArguments rewriteArguments);
+
+    /**
+     * Lists the OpenRewrite recipes available to the project.
+     */
+    public abstract void rewriteDiscover();
+
+    /**
+     * The wrapper script of the build tool in the project, if any.
+     */
+    @Nullable
+    protected abstract File findWrapper();
+
+    /**
+     * The build tool installed on the machine, if any.
+     */
+    @Nullable
+    protected abstract File findExecutable();
+
+    /**
+     * The command to start the build tool with: the wrapper of the project if it has one,
+     * otherwise the build tool installed on the machine.
+     */
+    protected String mainCommand() {
+        File wrapper = findWrapper();
+        if (wrapper != null && wrapper.isFile()) {
+            if (!wrapper.canExecute()) {
+                throw new CliException("'%s' is not executable. Run 'chmod +x %s' and try again.".formatted(wrapper, wrapper.getName()));
+            }
+            console.verbose("Wrapper: %s".formatted(wrapper.getAbsolutePath()));
+            return wrapper.getAbsolutePath();
+        }
+
+        File executable = findExecutable();
+        if (executable != null && executable.isFile()) {
+            console.verbose("Executable: %s".formatted(executable.getAbsolutePath()));
+            return executable.getAbsolutePath();
+        }
+
+        throw new CliException("Cannot find any wrapper or executable to run the detected build tool: %s".formatted(getBuildTool()));
+    }
+
+    protected void call(List<String> command) {
+        call(command, Map.of());
+    }
+
+    protected void call(List<String> command, Map<String, String> environment) {
+        int exitCode = ProcessExecutor.execute(console, projectPath, command, environment);
+        if (exitCode != 0) {
+            throw new CliException("Build process failed with exit code %d".formatted(exitCode));
+        }
     }
 
 }

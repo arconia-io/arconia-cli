@@ -3,6 +3,8 @@ package io.arconia.cli.openrewrite.recipes;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * The target version of an update, as far as recipes are concerned: recipes exist
  * per major and minor version, so the patch version and any qualifier are ignored.
@@ -21,7 +23,7 @@ record RecipeVersion(String major, String minor) {
      * @param product the name of what is being updated, for the error message (e.g. "Spring Boot")
      * @throws IllegalArgumentException if the version does not start with a major and a minor number
      */
-    static RecipeVersion parse(String version, String product) {
+    static RecipeVersion parse(@Nullable String version, String product) {
         Matcher matcher = VERSION_PATTERN.matcher(version != null ? version.strip() : "");
         if (!matcher.matches()) {
             throw new IllegalArgumentException(

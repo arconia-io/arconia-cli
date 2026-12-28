@@ -4,7 +4,7 @@ import org.aesh.command.CommandDefinition;
 import org.aesh.command.option.CompletionFallback;
 import org.aesh.command.option.Option;
 
-import io.arconia.cli.openrewrite.recipes.ArconiaRecipe;
+import io.arconia.cli.openrewrite.recipes.UpdateRecipe;
 
 /**
  * Updates a Java project to a new Arconia Framework version.
@@ -21,13 +21,13 @@ public class UpdateFrameworkCommand extends BaseUpdateCommand {
     public String toVersion;
 
     @Override
-    protected String recipeName() {
-        return ArconiaRecipe.computeRecipeLibrary(toVersion);
+    protected UpdateRecipe recipe() {
+        return UpdateRecipe.FRAMEWORK;
     }
 
     @Override
-    protected String recipeLibrary() {
-        return ArconiaRecipe.RECIPE_LIBRARY;
+    protected String targetVersion() {
+        return toVersion;
     }
 
 }

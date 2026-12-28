@@ -1,10 +1,8 @@
 package io.arconia.cli.image;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.jspecify.annotations.Nullable;
 import org.springframework.util.Assert;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
@@ -19,9 +17,9 @@ import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
 
 /**
- * {@link ImageToolRunner} implementation for building and managing container images using Buildpacks.
+ * Builds container images using Buildpacks, through the Spring Boot plugin of the build tool.
  */
-public class BuildpacksRunner implements ImageToolRunner {
+public class BuildpacksRunner {
 
     private final BuildToolRunner buildToolRunner;
     private final CliConsole console;
@@ -41,17 +39,6 @@ public class BuildpacksRunner implements ImageToolRunner {
         } else {
             buildToolRunner.imageBuild(buildArguments);
         }
-    }
-
-    @Override
-    public ImageBuildType getImageBuildType() {
-        return ImageBuildType.BUILDPACKS;
-    }
-
-    @Override
-    @Nullable
-    public File getImageToolExecutable() {
-        return buildToolRunner.getBuildToolExecutable();
     }
 
     private boolean isMultiArchBuild(BuildArguments buildArguments) {

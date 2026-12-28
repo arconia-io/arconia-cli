@@ -2,7 +2,7 @@ package io.arconia.cli.command.update;
 
 import org.aesh.command.CommandDefinition;
 
-import io.arconia.cli.openrewrite.recipes.GradleRecipe;
+import io.arconia.cli.openrewrite.recipes.UpdateRecipe;
 
 /**
  * Updates a Java project to the latest Gradle version.
@@ -15,13 +15,8 @@ import io.arconia.cli.openrewrite.recipes.GradleRecipe;
 public class UpdateGradleCommand extends BaseUpdateCommand {
 
     @Override
-    protected String recipeName() {
-        return GradleRecipe.RECIPE_NAME;
-    }
-
-    @Override
-    protected String recipeLibrary() {
-        return GradleRecipe.RECIPE_LIBRARY;
+    protected UpdateRecipe recipe() {
+        return UpdateRecipe.GRADLE;
     }
 
 }

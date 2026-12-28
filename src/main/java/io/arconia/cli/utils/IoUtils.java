@@ -8,6 +8,7 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -218,11 +219,25 @@ public final class IoUtils {
             return null;
         }
 
-        return Arrays.stream(pathEnv.split(Pattern.quote(File.pathSeparator)))
-            .map(dir -> Path.of(dir).resolve(executableName).toFile())
-            .filter(File::canExecute)
-            .findFirst()
-            .orElse(null);
+        // On Windows, an executable is found by trying the extensions listed in PATHEXT (e.g. .exe, .cmd, .bat).
+        List<String> extensions = SystemUtils.isWindows()
+                ? Arrays.asList(System.getenv().getOrDefault("PATHEXT", ".COM;.EXE;.BAT;.CMD").split(";"))
+                : List.of("");
+
+        for (String directory : pathEnv.split(Pattern.quote(File.pathSeparator))) {
+            for (String extension : extensions) {
+                try {
+                    File candidate = Path.of(directory).resolve(executableName + extension).toFile();
+                    if (candidate.isFile() && candidate.canExecute()) {
+                        return candidate;
+                    }
+                }
+                catch (InvalidPathException ex) {
+                    // An entry of the PATH that is not a valid path cannot hold the executable.
+                }
+            }
+        }
+        return null;
     }
 
     /**

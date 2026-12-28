@@ -4,7 +4,7 @@ import org.aesh.command.CommandDefinition;
 import org.aesh.command.option.CompletionFallback;
 import org.aesh.command.option.Option;
 
-import io.arconia.cli.openrewrite.recipes.SpringBootRecipe;
+import io.arconia.cli.openrewrite.recipes.UpdateRecipe;
 
 /**
  * Updates a Java project to a new Spring Boot version.
@@ -21,13 +21,13 @@ public class UpdateSpringBootCommand extends BaseUpdateCommand {
     public String toVersion;
 
     @Override
-    protected String recipeName() {
-        return SpringBootRecipe.computeRecipeLibrary(toVersion);
+    protected UpdateRecipe recipe() {
+        return UpdateRecipe.SPRING_BOOT;
     }
 
     @Override
-    protected String recipeLibrary() {
-        return SpringBootRecipe.RECIPE_LIBRARY;
+    protected String targetVersion() {
+        return toVersion;
     }
 
 }

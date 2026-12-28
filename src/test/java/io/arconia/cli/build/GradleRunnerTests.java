@@ -13,9 +13,11 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.arconia.cli.testsupport.TestConsole;
 import io.arconia.cli.openrewrite.RewriteArguments;
-import io.arconia.cli.openrewrite.UpdateArguments;
+import io.arconia.cli.core.CliException;
+import io.arconia.cli.openrewrite.OpenRewriteVersions;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Unit tests for {@link GradleRunner}.
@@ -25,14 +27,17 @@ class GradleRunnerTests {
     @TempDir
     Path tempDir;
 
+    private static final Path INIT_SCRIPT = Path.of("init-rewrite.gradle");
+
     GradleRunner runner;
 
     @BeforeEach
     void setUp() throws IOException {
         File wrapper = tempDir.resolve("gradlew").toFile();
         Files.createFile(wrapper.toPath());
+        wrapper.setExecutable(true);
 
-        runner = new GradleRunner(new TestConsole(), List.of(), tempDir, BuildTool.GRADLE);
+        runner = new GradleRunner(new TestConsole(), List.of(), tempDir);
     }
 
     @Test
@@ -47,7 +52,8 @@ class GradleRunnerTests {
         var arguments = BuildArguments.builder().build();
         var command = runner.constructGradleCommand("build", arguments);
 
-        assertThat(command).contains("build", "--console=rich");
+        assertThat(command).contains("build");
+        assertThat(command).noneMatch(argument -> argument.startsWith("--console"));
         assertThat(command).doesNotContain("clean", "-x", "test");
     }
 
@@ -69,7 +75,7 @@ class GradleRunnerTests {
 
     @Test
     void buildCommandWithParams() {
-        var runner = new GradleRunner(new TestConsole(), List.of("--info", "--stacktrace"), tempDir, BuildTool.GRADLE);
+        var runner = new GradleRunner(new TestConsole(), List.of("--info", "--stacktrace"), tempDir);
         var command = runner.constructGradleCommand("build", BuildArguments.builder().build());
 
         assertThat(command).contains("--info", "--stacktrace");
@@ -151,6 +157,16 @@ class GradleRunnerTests {
         assertThat(command).contains("nativeCompile");
     }
 
+    @Test
+    void whenWrapperIsNotExecutableThenFailWithHint() {
+        tempDir.resolve("gradlew").toFile().setExecutable(false);
+
+        assertThatThrownBy(() -> runner.constructGradleCommand("build", BuildArguments.builder().build()))
+            .isInstanceOf(CliException.class)
+            .hasMessageContaining("is not executable")
+            .hasMessageContaining("chmod +x gradlew");
+    }
+
     // -- constructRewriteCommand tests --
 
     @Test
@@ -158,10 +174,10 @@ class GradleRunnerTests {
         var options = RewriteArguments.builder()
             .rewriteRecipeName("org.example.MyRecipe")
             .build();
-        var command = runner.constructRewriteRunCommand(options);
+        var command = runner.constructRewriteRunCommand(options, INIT_SCRIPT);
 
-        assertThat(command).contains("--init-script", "rewriteRun", "--no-parallel");
-        assertThat(command).contains("-DpluginVersion=" + GradleRunner.OPEN_REWRITE_PLUGIN_VERSION);
+        assertThat(command).contains("--init-script", INIT_SCRIPT.toAbsolutePath().toString(), "rewriteRun", "--no-parallel");
+        assertThat(command).contains("-DpluginVersion=" + OpenRewriteVersions.GRADLE_PLUGIN);
         assertThat(command).contains("-DactiveRecipe=org.example.MyRecipe");
         assertThat(command).doesNotContain("rewriteDryRun");
     }
@@ -172,7 +188,7 @@ class GradleRunnerTests {
             .dryRun(true)
             .rewriteRecipeName("org.example.MyRecipe")
             .build();
-        var command = runner.constructRewriteRunCommand(options);
+        var command = runner.constructRewriteRunCommand(options, INIT_SCRIPT);
 
         assertThat(command).contains("rewriteDryRun");
         assertThat(command).doesNotContain("rewriteRun");
@@ -185,7 +201,7 @@ class GradleRunnerTests {
             .rewriteRecipeLibrary("org.example:my-recipes")
             .rewriteRecipeVersion("1.0.0")
             .build();
-        var command = runner.constructRewriteRunCommand(options);
+        var command = runner.constructRewriteRunCommand(options, INIT_SCRIPT);
 
         assertThat(command).contains("-DrecipeLibrary=org.example:my-recipes");
         assertThat(command).contains("-DrecipeVersion=1.0.0");
@@ -197,7 +213,7 @@ class GradleRunnerTests {
             .rewriteRecipeName("org.example.MyRecipe")
             .rewriteRecipeLibrary("org.example:my-recipes")
             .build();
-        var command = runner.constructRewriteRunCommand(options);
+        var command = runner.constructRewriteRunCommand(options, INIT_SCRIPT);
 
         assertThat(command).contains("-DrecipeLibrary=org.example:my-recipes");
         assertThat(command).noneMatch(arg -> arg.startsWith("-DrecipeVersion="));
@@ -207,39 +223,10 @@ class GradleRunnerTests {
 
     @Test
     void rewriteDiscoverCommand() {
-        var command = runner.constructRewriteDiscoverCommand();
+        var command = runner.constructRewriteDiscoverCommand(INIT_SCRIPT);
 
         assertThat(command).contains("--init-script", "rewriteDiscover");
-        assertThat(command).contains("-DpluginVersion=" + GradleRunner.OPEN_REWRITE_PLUGIN_VERSION);
-    }
-
-    // -- constructUpdateCommand tests --
-
-    @Test
-    void updateCommandRun() {
-        var options = UpdateArguments.builder()
-            .rewriteRecipeName("org.example.UpdateRecipe")
-            .rewriteRecipeLibrary("org.example:update-recipes")
-            .build();
-        var command = runner.constructUpdateCommand(options);
-
-        assertThat(command).contains("rewriteRun", "--no-parallel");
-        assertThat(command).contains("-DpluginVersion=" + GradleRunner.OPEN_REWRITE_PLUGIN_VERSION);
-        assertThat(command).contains("-DactiveRecipe=org.example.UpdateRecipe");
-        assertThat(command).contains("-DrecipeLibrary=org.example:update-recipes");
-    }
-
-    @Test
-    void updateCommandDryRun() {
-        var options = UpdateArguments.builder()
-            .dryRun(true)
-            .rewriteRecipeName("org.example.UpdateRecipe")
-            .rewriteRecipeLibrary("org.example:update-recipes")
-            .build();
-        var command = runner.constructUpdateCommand(options);
-
-        assertThat(command).contains("rewriteDryRun");
-        assertThat(command).doesNotContain("rewriteRun");
+        assertThat(command).contains("-DpluginVersion=" + OpenRewriteVersions.GRADLE_PLUGIN);
     }
 
 }

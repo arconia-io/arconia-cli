@@ -4,6 +4,7 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.util.Assert;
@@ -13,14 +14,13 @@ import io.arconia.cli.build.BuildArguments;
 import io.arconia.cli.build.BuildToolRunner;
 import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliException;
-import io.arconia.cli.core.ProcessExecutionRequest;
 import io.arconia.cli.core.ProcessExecutor;
 import io.arconia.cli.utils.IoUtils;
 
 /**
- * {@link ImageToolRunner} implementation for building and managing container images using Dockerfiles.
+ * Builds container images using a Dockerfile or Containerfile and the container runtime of the user.
  */
-public class DockerfileRunner implements ImageToolRunner {
+public class DockerfileRunner {
 
     private final CliConsole console;
     private final BuildToolRunner buildToolRunner;
@@ -39,11 +39,7 @@ public class DockerfileRunner implements ImageToolRunner {
 
     public void call(List<String> command) {
         Assert.notEmpty(command, "command cannot be null or empty");
-        int exitCode = ProcessExecutor.execute(ProcessExecutionRequest.builder()
-                        .command(command)
-                        .targetDirectory(projectPath.toFile())
-                        .console(console)
-                        .build());
+        int exitCode = ProcessExecutor.execute(console, projectPath, command, Map.of());
         if (exitCode != 0) {
             throw new CliException("Container image build failed with exit code %d".formatted(exitCode));
         }
@@ -73,14 +69,8 @@ public class DockerfileRunner implements ImageToolRunner {
         call(command);
     }
 
-    @Override
-    public ImageBuildType getImageBuildType() {
-        return ImageBuildType.DOCKERFILE;
-    }
-
-    @Override
     @Nullable
-    public File getImageToolExecutable() {
+    private File getImageToolExecutable() {
         return IoUtils.getExecutable(ociRuntime.getExecutableName());
     }
 

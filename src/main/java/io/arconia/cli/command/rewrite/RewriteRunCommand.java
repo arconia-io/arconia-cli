@@ -12,7 +12,7 @@ import io.arconia.cli.command.BaseCommand;
 import io.arconia.cli.command.options.PassthroughOptions;
 import io.arconia.cli.core.CliConsole;
 import io.arconia.cli.core.CliUsageException;
-import io.arconia.cli.openrewrite.OpenRewriteRunner;
+import io.arconia.cli.build.BuildToolRunner;
 import io.arconia.cli.openrewrite.RewriteArguments;
 
 /**
@@ -54,7 +54,7 @@ public class RewriteRunCommand extends BaseCommand {
             throw new CliUsageException("--recipe-version requires --recipe-library: the version applies to that library.");
         }
 
-        var openRewriteRunner = new OpenRewriteRunner(console, passthroughOptions.getParams());
+        var buildToolRunner = BuildToolRunner.create(console, passthroughOptions.getParams());
         var rewriteArgumentsBuilder = RewriteArguments.builder()
             .dryRun(dryRun)
             .rewriteRecipeName(recipeName);
@@ -64,7 +64,7 @@ public class RewriteRunCommand extends BaseCommand {
         if (StringUtils.hasText(recipeVersion)) {
             rewriteArgumentsBuilder.rewriteRecipeVersion(recipeVersion);
         }
-        openRewriteRunner.rewriteRun(rewriteArgumentsBuilder.build());
+        buildToolRunner.rewriteRun(rewriteArgumentsBuilder.build());
     }
 
 }

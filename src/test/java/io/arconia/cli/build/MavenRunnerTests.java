@@ -13,7 +13,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.arconia.cli.testsupport.TestConsole;
 import io.arconia.cli.openrewrite.RewriteArguments;
-import io.arconia.cli.openrewrite.UpdateArguments;
+import io.arconia.cli.openrewrite.OpenRewriteVersions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -31,6 +31,7 @@ class MavenRunnerTests {
     void setUp() throws IOException {
         File wrapper = tempDir.resolve("mvnw").toFile();
         Files.createFile(wrapper.toPath());
+        wrapper.setExecutable(true);
 
         runner = new MavenRunner(new TestConsole(), List.of(), tempDir);
     }
@@ -64,7 +65,7 @@ class MavenRunnerTests {
         var arguments = BuildArguments.builder().skipTests(true).build();
         var command = runner.constructMavenCommand("package", arguments);
 
-        assertThat(command).contains("-DskipTests", "-Dmaven.test.skip=true");
+        assertThat(command).contains("-DskipTests").doesNotContain("-Dmaven.test.skip=true");
     }
 
     @Test
@@ -96,7 +97,7 @@ class MavenRunnerTests {
         var arguments = BuildArguments.builder().build();
         var command = runner.constructMavenCommand("spring-boot:build-image", arguments);
 
-        assertThat(command).contains("-DskipTests", "-Dmaven.test.skip=true");
+        assertThat(command).contains("-DskipTests").doesNotContain("-Dmaven.test.skip=true");
     }
 
     @Test
@@ -177,7 +178,7 @@ class MavenRunnerTests {
         var command = runner.constructRewriteRunCommand(options);
 
         assertThat(command).contains("-U");
-        assertThat(command).contains("org.openrewrite.maven:rewrite-maven-plugin:%s:run".formatted(MavenRunner.OPEN_REWRITE_PLUGIN_VERSION));
+        assertThat(command).contains("org.openrewrite.maven:rewrite-maven-plugin:%s:run".formatted(OpenRewriteVersions.MAVEN_PLUGIN));
         assertThat(command).contains("-Drewrite.activeRecipes=org.example.MyRecipe");
         assertThat(command).contains("-Drewrite.exportDatatables=true");
     }
@@ -190,7 +191,7 @@ class MavenRunnerTests {
             .build();
         var command = runner.constructRewriteRunCommand(options);
 
-        assertThat(command).contains("org.openrewrite.maven:rewrite-maven-plugin:%s:dryRun".formatted(MavenRunner.OPEN_REWRITE_PLUGIN_VERSION));
+        assertThat(command).contains("org.openrewrite.maven:rewrite-maven-plugin:%s:dryRun".formatted(OpenRewriteVersions.MAVEN_PLUGIN));
     }
 
     @Test
@@ -201,8 +202,8 @@ class MavenRunnerTests {
         var command = runner.constructRewriteRunCommand(options);
 
         assertThat(command).anySatisfy(arg -> assertThat(arg)
-            .contains("org.openrewrite:rewrite-java:" + MavenRunner.OPEN_REWRITE_CORE_VERSION)
-            .contains("org.openrewrite.recipe:rewrite-java-dependencies:" + MavenRunner.OPEN_REWRITE_JAVA_DEPENDENCIES_VERSION)
+            .contains("org.openrewrite:rewrite-java:" + OpenRewriteVersions.CORE)
+            .contains("org.openrewrite.recipe:rewrite-java-dependencies:" + OpenRewriteVersions.JAVA_DEPENDENCIES)
             .contains("io.arconia.migrations:rewrite-arconia:LATEST")
             .contains("io.arconia.migrations:rewrite-docling:LATEST")
             .contains("io.arconia.migrations:rewrite-spring:LATEST")
@@ -241,39 +242,26 @@ class MavenRunnerTests {
         var command = runner.constructRewriteDiscoverCommand();
 
         assertThat(command).contains("-U");
-        assertThat(command).contains("org.openrewrite.maven:rewrite-maven-plugin:%s:discover".formatted(MavenRunner.OPEN_REWRITE_PLUGIN_VERSION));
+        assertThat(command).contains("org.openrewrite.maven:rewrite-maven-plugin:%s:discover".formatted(OpenRewriteVersions.MAVEN_PLUGIN));
         assertThat(command).anySatisfy(arg -> assertThat(arg)
-            .contains("org.openrewrite:rewrite-java:" + MavenRunner.OPEN_REWRITE_CORE_VERSION)
-            .contains("org.openrewrite.recipe:rewrite-java-dependencies:" + MavenRunner.OPEN_REWRITE_JAVA_DEPENDENCIES_VERSION));
-    }
-
-    // -- constructUpdateCommand tests --
-
-    @Test
-    void updateCommandRun() {
-        var options = UpdateArguments.builder()
-            .rewriteRecipeName("org.example.UpdateRecipe")
-            .rewriteRecipeLibrary("org.example:update-recipes")
-            .build();
-        var command = runner.constructUpdateCommand(options);
-
-        assertThat(command).contains("-U");
-        assertThat(command).contains("org.openrewrite.maven:rewrite-maven-plugin:%s:run".formatted(MavenRunner.OPEN_REWRITE_PLUGIN_VERSION));
-        assertThat(command).contains("-Drewrite.activeRecipes=org.example.UpdateRecipe");
-        assertThat(command).contains("-Drewrite.recipeArtifactCoordinates=org.example:update-recipes:LATEST");
-        assertThat(command).contains("-Drewrite.exportDatatables=true");
+            .contains("org.openrewrite:rewrite-java:" + OpenRewriteVersions.CORE)
+            .contains("org.openrewrite.recipe:rewrite-java-dependencies:" + OpenRewriteVersions.JAVA_DEPENDENCIES));
     }
 
     @Test
-    void updateCommandDryRun() {
-        var options = UpdateArguments.builder()
-            .dryRun(true)
-            .rewriteRecipeName("org.example.UpdateRecipe")
-            .rewriteRecipeLibrary("org.example:update-recipes")
+    void rewriteRunCommandWithPinnedCoreLibraryKeepsOneVersionOfIt() {
+        var options = RewriteArguments.builder()
+            .rewriteRecipeName("org.openrewrite.maven.UpdateMavenWrapper")
+            .rewriteRecipeLibrary("org.openrewrite:rewrite-maven")
+            .rewriteRecipeVersion(OpenRewriteVersions.CORE)
             .build();
-        var command = runner.constructUpdateCommand(options);
+        var command = runner.constructRewriteRunCommand(options);
 
-        assertThat(command).contains("org.openrewrite.maven:rewrite-maven-plugin:%s:dryRun".formatted(MavenRunner.OPEN_REWRITE_PLUGIN_VERSION));
+        assertThat(command)
+            .anyMatch(argument -> argument.startsWith("-Drewrite.recipeArtifactCoordinates=")
+                    && argument.contains("org.openrewrite:rewrite-maven:" + OpenRewriteVersions.CORE)
+                    && argument.contains("org.openrewrite:rewrite-java:" + OpenRewriteVersions.CORE)
+                    && !argument.contains("org.openrewrite:rewrite-maven:LATEST"));
     }
 
 }

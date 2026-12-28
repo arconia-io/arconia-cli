@@ -7,7 +7,7 @@ import org.aesh.command.option.Mixin;
 import io.arconia.cli.command.BaseCommand;
 import io.arconia.cli.command.options.PassthroughOptions;
 import io.arconia.cli.core.CliConsole;
-import io.arconia.cli.openrewrite.OpenRewriteRunner;
+import io.arconia.cli.build.BuildToolRunner;
 
 /**
  * Lists the OpenRewrite recipes available to a Java application.
@@ -24,8 +24,8 @@ public class RewriteDiscoverCommand extends BaseCommand {
 
     @Override
     protected void run(CliConsole console, CommandInvocation invocation) {
-        var openRewriteRunner = new OpenRewriteRunner(console, passthroughOptions.getParams());
-        openRewriteRunner.rewriteDiscover();
+        var buildToolRunner = BuildToolRunner.create(console, passthroughOptions.getParams());
+        buildToolRunner.rewriteDiscover();
     }
 
 }
