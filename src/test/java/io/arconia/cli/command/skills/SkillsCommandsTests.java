@@ -13,7 +13,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import io.arconia.cli.command.ArconiaCliRunner;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assumptions.assumeThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Unit tests for the commands to work with agent skills.
@@ -281,7 +281,7 @@ class SkillsCommandsTests {
 
     @Test
     void whenRemoveWithoutYesAndNoTerminalThenFailAndKeepFiles(@TempDir Path projectDir, CapturedOutput output) throws IOException {
-        assumeThat(System.console()).isNull();
+        assumeTrue(System.console() == null);
         installSkill(projectDir);
 
         int exitCode = ArconiaCliRunner.run("skills", "remove", "--name", "pull-request", "--path", projectDir.toString());

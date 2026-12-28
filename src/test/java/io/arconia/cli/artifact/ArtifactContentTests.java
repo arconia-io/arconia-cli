@@ -10,7 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
-import static org.assertj.core.api.Assumptions.assumeThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Unit tests for {@link ArtifactContent}.
@@ -71,7 +71,7 @@ class ArtifactContentTests {
 
     @Test
     void whenInGitRepositoryThenIgnoredFilesAreLeftOut() throws IOException, InterruptedException {
-        assumeThat(git("init", "--quiet")).isZero();
+        assumeTrue(git("init", "--quiet") == 0);
         write(".gitignore", "generated/\n*.log\n");
         write("README.md");
         write("src/main/java/com/example/App.java");
@@ -86,10 +86,10 @@ class ArtifactContentTests {
 
     @Test
     void whenTrackedFileWasDeletedThenItIsSkipped() throws IOException, InterruptedException {
-        assumeThat(git("init", "--quiet")).isZero();
+        assumeTrue(git("init", "--quiet") == 0);
         write("README.md");
         write("removed.md");
-        assumeThat(git("add", ".")).isZero();
+        assumeTrue(git("add", ".") == 0);
         Files.delete(directory.resolve("removed.md"));
 
         assertThat(select()).containsExactly("README.md");
