@@ -22,7 +22,7 @@ repositories {
 
 ext {
     set('arconiaVersion', "1.0.0")
-    set('orasJavaVersion', "0.10.0")
+    set('orasJavaVersion', "0.10.1")
     set('aeshVersion', "3.19.4")
 }
 
